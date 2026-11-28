@@ -1,7 +1,12 @@
-import type { resources } from "@/i18n";
+import type { TranslationResource } from "@/langs/zh_CN";
+
+import "i18next";
 
 declare module "i18next" {
     interface CustomTypeOptions {
-        resources: (typeof resources)["zhCN"];
+        defaultNS: "translation";
+        resources: TranslationResource;
+        returnNull: false;
+        returnEmptyString: true;
     }
 }

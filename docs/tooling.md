@@ -8,7 +8,7 @@
 
 项目启用 `strict`、`verbatimModuleSyntax`、副作用导入检查、大小写一致性和 switch fallthrough 检查；类型依赖使用 `import type`。Next.js 自动维护 `plugins: [{ name: "next" }]` 配置；TypeScript 7 尚不加载 JavaScript 语言服务插件，原生 CLI 构建检查不依赖它。编辑器建议使用 TypeScript 7 扩展，并通过工作区设置选择 `node_modules/typescript`。
 
-多语言类型声明引用实际的 `@/i18n` 和 `zhCN` 资源，翻译键参与类型检查；静态键列表保留字面量类型，来自 API 的未知指标提供显式文本回退。
+多语言类型声明引用实际的 `@/i18n` 与 `zhCN` 资源，`enUS` 通过 `satisfies TranslationResource` 在编译期对齐键树，并由 `src/langs/langs.test.ts` 在测试期校验中英文键与插值占位符一致；静态键列表保留字面量类型，来自 API 的未知指标提供显式文本回退。
 
 TypeScript 7 不提供旧 JavaScript 编译器 API。样式审计改用 `oxc-parser` 和类型化 Visitor，保留 CSS 引用、缺失类名、全局样式边界、重复声明、级联层顺序和运行时 style 标签检查；其回归测试随 `pnpm test` 执行。
 

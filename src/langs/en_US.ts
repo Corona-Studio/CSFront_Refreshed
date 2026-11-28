@@ -1,3 +1,5 @@
+import type { TranslationResource } from "@/langs/zh_CN";
+
 export const enUS = {
     translation: {
         authScene: {
@@ -115,9 +117,9 @@ export const enUS = {
         dashboardUnknown: "Unspecified",
 
         indexPage: "Home",
-        cskb: "Knowledge Base",
         moreProjects: "More Projects",
         welcomeAccess: "Welcome to",
+        // Intentionally empty: the home hero <h1> already renders "CORONA STUDIO/" in English.
         corona_studio: "",
         weDevelop: "We Develop",
         whoWeAre: "Who We Are",
@@ -201,17 +203,6 @@ export const enUS = {
         },
         lxSlogan: "A next-gen Minecraft launcher with powerful features and a sleek UI.",
         downloadNow: "Download Now",
-        powerfulFeatures: "Powerful Features",
-        powerfulFeaturesDescription:
-            "Offers a variety of practical and powerful functions for managing all your game resources in one place.",
-        notOnly: "Not just",
-
-        modPackInstallation: "Modpack Installation",
-        resourceDownload: "Resource Download",
-        versionManagement: "Version Management",
-        serverManagement: "Server Management",
-        modPackManagement: "Modpack Management",
-        accountManagement: "Account Management",
 
         aggressiveOptimizing: "Extreme Optimization",
         aggressiveOptimizingDescription:
@@ -221,12 +212,6 @@ export const enUS = {
         alwaysGetLatestUpdatesDescription:
             "Our team provides periodic stable updates while offering the latest features and improvements in beta. Switching to insider builds lets you experience our newest developments and help us refine LauncherX.",
 
-        bugFixRequiredTime: "Bug Fix Time",
-        updateFrequency: "Update Frequency",
-        featureDevelopment: "Feature Development",
-        feedbackResponse: "Feedback Response",
-
-        acquire: "Acquire",
         download: "Download",
 
         integratedWithThirdPartyResources: "Integrated with Third-Party Resources",
@@ -277,7 +262,6 @@ export const enUS = {
         event9Description: "History is still being written...",
 
         login: "Login",
-        pleaseInputEmail: "Enter Email",
         userNameOrEmail: "Username or email",
         pleaseInputPassword: "Enter Password",
         pleaseInputUserName: "Enter Username",
@@ -315,7 +299,6 @@ export const enUS = {
         userId: "User ID",
 
         emailRequired: "Email is required",
-        emailIncorrectMessage: "Invalid email, please enter a valid address.",
         usernameRequired: "Username is required",
         usernameRuleDescription:
             "Username must be 6-18 characters, allowing letters, hyphens, underscores, and numbers.",
@@ -358,7 +341,6 @@ export const enUS = {
 
         goto: "Go to",
 
-        unknownError: "Unknown Error",
         unknownLoginErrorDescription: "Unknown login error. Please contact admin.",
         incorrectEmailOrPassword: "Incorrect email or password",
         loginFailed: "Login Failed",
@@ -435,7 +417,6 @@ export const enUS = {
         userInfoFetchFailed: "Failed to Retrieve User Info",
         userInfoFetchFailedDescription: "Could not fetch user info. Try logging out and back in.",
 
-        userDeviceFetchFailed: "Failed to Retrieve Devices",
         userDeviceFetchFailedDescription: "No device info found. Try logging out and back in.",
 
         userBranch: "User Branch",
@@ -444,6 +425,7 @@ export const enUS = {
         stable: "Stable",
         preview: "Preview",
 
+        adminCenter: "Admin Center",
         buildManagement: "Build Management",
         userManagement: "User Management",
         userManagementDescription: "Find accounts, review their status, and manage access identities in one place.",
@@ -504,11 +486,14 @@ export const enUS = {
             "Could not retrieve sponsored users. Check your connection and administrator access.",
         copyOrderNumber: "Copy redemption order number",
         orderNumberCopied: "Order Number Copied",
+        copy: "Copy",
         setSponsorFailed: "Failed to Grant Sponsor Status",
         setSponsorSucceeded: "Sponsor Status Granted",
         setSponsorSucceededDescription: "The account now has sponsor status. This action was logged.",
         userNotFound: "User not found",
         userAlreadySponsor: "This account already has sponsor status.",
+        redeemAlreadyUsedOrInvalid:
+            "This order number has already been redeemed or is invalid. Please check it and try again.",
         notificationManagement: "Launcher Notifications",
         notificationManagementDescription:
             "Create, edit, and delete LauncherX notifications. Saving refreshes the server cache immediately.",
@@ -579,10 +564,6 @@ export const enUS = {
         linkContributions: "Link Contributions",
         tagContributions: "Tag Contributions",
         ratingContributions: "Rating Records",
-        noTranslationContributions: "No translation contributions",
-        noLinkContributions: "No link contributions",
-        noTagContributions: "No tag contributions",
-        noRatingContributions: "No rating records",
         delete: "Delete",
         banUser: "Ban user",
         confirmDeleteContribution: "Delete this contribution?",
@@ -632,23 +613,8 @@ export const enUS = {
         buildCount: "{{count}} builds",
         buildInfo: "Build",
         buildTarget: "Target",
-        buildStatus: "Status",
-        pushEnabledBuilds: "Delivery enabled",
-        cachedBuilds: "Currently cached",
         searchBuilds: "Search branch, framework, or runtime",
         noMatchingBuilds: "No matching builds",
-        releaseDate: "Release Date",
-        buildBranch: "Branch",
-        buildChannel: "Channel",
-        buildFramework: "Framework",
-        buildRuntime: "Runtime",
-        buildReviewStatus: "Review Status",
-        buildApproved: "Approved",
-        buildRejected: "Rejected",
-        buildUnreviewed: "Unreviewed",
-        buildCacheStatus: "Cache Status",
-        buildCached: "Cached",
-        buildNotCached: "Not Cached",
         pushToUsers: "Published",
         enabled: "Enabled",
         disabled: "Disabled",
@@ -689,22 +655,16 @@ export const enUS = {
         sponsorQqVerificationLoginHint:
             "The code is temporarily unavailable here. Sign in again to get a code and follow the QQ verification steps.",
         sponsorQqVerificationLogin: "Sign in to get a code",
+        failedToGetIsPaid: "Failed to Check Sponsor Status",
+        failedToGetIsPaidDescription: "Unable to retrieve sponsor status. A server error may have occurred.",
         noRecommendedBuild: "No Recommended Build",
         failedToLoadBuildsDescription: "Failed to load build list. Please check your network connection.",
-        failedToLoadBuilds: "Failed to load build list.",
         retry: "Retry",
         downloadThanks: "Thank You for Downloading",
-        downloadThanksDescription:
-            "Your download should have started. Please refer to the setup guides below if you encounter issues.",
         downloadThanksFollowGuide: "Please follow the guide below to complete the installation.",
-        setupGuides: "Setup Guides",
-        recommendedGuide: "Recommended Guide",
-        basedOnYourSystem: "Based on your system",
-        weRecommendReading: "We recommend reading the following guide to complete the installation.",
         windowsSetupGuide: "Windows Setup Guide",
         macosSetupGuide: "macOS Setup Guide",
         linuxSetupGuide: "Linux Setup Guide",
-        guideFor: "Guide for",
         viewGuide: "View Guide",
         revokeCsAccountTitle: "Complete delete Corona Studio account and related data",
         revokeCsAccountMessage:
@@ -723,6 +683,23 @@ export const enUS = {
             "Account deleted, all the info has been deleted. You can not use any service anymore.",
 
         sponsorBadgeText: "Sponsor",
-        talkIsCheap: "Talk is cheap"
+
+        paginationLabel: "Pagination",
+        previousPage: "Previous page",
+        nextPage: "Next page",
+        pageSizeLabel: "Rows per page",
+        verifyingSession: "Verifying session",
+        adminNavigation: "Admin navigation",
+        userNavigation: "User navigation",
+        homeAriaLabel: "Corona Studio home",
+        mainNavigation: "Main navigation",
+        navigationMenu: "Navigation menu",
+        languageSettings: "Language settings",
+        skipToContent: "Skip to main content",
+        errorPageTitle: "Page temporarily unavailable",
+        errorPageDescription: "Please try again, or come back later.",
+        reloadPage: "Reload",
+        fatalErrorTitle: "Application error",
+        fatalErrorDescription: "An unexpected error occurred. Please try reloading the page."
     }
-};
+} satisfies TranslationResource;

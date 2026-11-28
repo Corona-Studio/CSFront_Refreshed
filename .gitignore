@@ -29,7 +29,6 @@ next-env.d.ts
 *.tsbuildinfo
 .env*
 !.env.example
-.vercel
 
 # Local Lighthouse HTML/JSON artifacts
 reports/lighthouse/

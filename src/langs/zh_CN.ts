@@ -111,7 +111,6 @@ export const zhCN = {
         dashboardUnknown: "未标注",
 
         indexPage: "主页",
-        cskb: "知识库",
         moreProjects: "更多项目",
         welcomeAccess: "欢迎访问",
         corona_studio: "日冕工作室",
@@ -186,16 +185,6 @@ export const zhCN = {
         },
         lxSlogan: "功能强大、界面优美的下一代 MineCraft 启动器。",
         downloadNow: "立即下载",
-        powerfulFeatures: "强大的功能",
-        powerfulFeaturesDescription: "提供大量实用强大的功能，一站式管理你的所有游戏资源。",
-        notOnly: "不仅仅是",
-
-        modPackInstallation: "模组包安装",
-        resourceDownload: "资源下载",
-        versionManagement: "版本管理",
-        serverManagement: "服务器管理",
-        modPackManagement: "模组包管理",
-        accountManagement: "账户管理",
 
         aggressiveOptimizing: "极致的优化",
         aggressiveOptimizingDescription:
@@ -205,12 +194,6 @@ export const zhCN = {
         alwaysGetLatestUpdatesDescription:
             "我们的开发团队在提供对稳定版的不定期更新时，也会在测试版中提供最新的功能和改进。通过切换到内部测试版本即可获取团队最新的开发进度和体验最新的功能，同时也可以帮助我们更好的改进和完善 LauncherX。",
 
-        bugFixRequiredTime: "修复 Bug 所需时间",
-        updateFrequency: "更新频率",
-        featureDevelopment: "功能开发",
-        feedbackResponse: "反馈响应",
-
-        acquire: "获取",
         download: "下载",
 
         integratedWithThirdPartyResources: "与第三方资源集成",
@@ -260,7 +243,6 @@ export const zhCN = {
         event9Description: "历史仍在书写...",
 
         login: "登录",
-        pleaseInputEmail: "请输入邮箱",
         userNameOrEmail: "用户名或邮箱",
         pleaseInputPassword: "请输入密码",
         pleaseInputUserName: "请输入用户名",
@@ -297,7 +279,6 @@ export const zhCN = {
         userId: "用户 ID",
 
         emailRequired: "邮箱是必填项",
-        emailIncorrectMessage: "邮箱不正确，请输入正确的邮箱",
         usernameRequired: "用户名是必填项",
         usernameRuleDescription: "用户名长度在 6-18 位，允许大小写字母、横线、下划线和数字",
         passwordRequired: "密码是必填项",
@@ -338,7 +319,6 @@ export const zhCN = {
 
         goto: "前往",
 
-        unknownError: "未知错误",
         unknownLoginErrorDescription: "未知的登陆错误，请尝试联系管理员。",
         incorrectEmailOrPassword: "错误的邮箱或密码",
         loginFailed: "登陆失败",
@@ -412,7 +392,6 @@ export const zhCN = {
         userInfoFetchFailed: "无法获取用户信息",
         userInfoFetchFailedDescription: "无法获取用户信息，请尝试注销后重新登录",
 
-        userDeviceFetchFailed: "无法获取已经注册的设备信息",
         userDeviceFetchFailedDescription: "没有获取到设备信息，请尝试注销后重新登录",
 
         userBranch: "用户分支",
@@ -447,20 +426,7 @@ export const zhCN = {
         userAlreadySponsor: "您已经赞助过啦！该功能只能使用一次！",
         redeemAlreadyUsedOrInvalid: "这个订单号已被兑换或是无效的订单号，请检查后再次尝试",
 
-        errorBoundaryTitle: "似乎到了世界的边缘...",
-        errorBoundarySubText: '"早安！若无缘再见，便祝你午安，晚安，夜夜好梦。"',
-
         adminCenter: "管理中心",
-        returnToUserCenter: "返回用户中心",
-
-        userCount: "用户数",
-        userCountDescription: "已注册日冕账号的用户数量",
-        insiderUserCount: "内测用户数",
-        insiderUserCountDescription: "加入赞助计划的用户数量",
-        loginCount: "登陆总计",
-        loginCountDescription: "在过去 24H 的登陆数量",
-        failedLoginCount: "失败的登陆尝试",
-        failedLoginCountDescription: "在过去 24H 失败的登陆数量",
 
         sponsorAdmin: "赞助者管理",
         buildManagement: "构建管理",
@@ -565,10 +531,6 @@ export const zhCN = {
         linkContributions: "链接贡献",
         tagContributions: "标签贡献",
         ratingContributions: "评分记录",
-        noTranslationContributions: "暂无翻译贡献",
-        noLinkContributions: "暂无链接贡献",
-        noTagContributions: "暂无标签贡献",
-        noRatingContributions: "暂无评分记录",
         delete: "删除",
         banUser: "封禁用户",
         confirmDeleteContribution: "确认删除贡献？",
@@ -617,23 +579,8 @@ export const zhCN = {
         buildCount: "共 {{count}} 个构建",
         buildInfo: "构建信息",
         buildTarget: "构建目标",
-        buildStatus: "状态",
-        pushEnabledBuilds: "已开启推送",
-        cachedBuilds: "当前已缓存",
         searchBuilds: "搜索分支、框架或运行时",
         noMatchingBuilds: "没有符合条件的构建",
-        releaseDate: "发布日期",
-        buildBranch: "分支",
-        buildChannel: "通道",
-        buildFramework: "目标框架",
-        buildRuntime: "运行时",
-        buildReviewStatus: "审核状态",
-        buildApproved: "已通过",
-        buildRejected: "未通过",
-        buildUnreviewed: "未审核",
-        buildCacheStatus: "缓存状态",
-        buildCached: "已缓存",
-        buildNotCached: "未缓存",
         pushToUsers: "外网发布",
         enabled: "开启",
         disabled: "关闭",
@@ -684,21 +631,14 @@ export const zhCN = {
         setSponsorSucceededDescription: "成功将用户设置为赞助者，该操作已被记录。",
         noRecommendedBuild: "没有推荐的版本",
         failedToLoadBuildsDescription: "无法加载版本信息，请稍后重试。",
-        failedToLoadBuilds: "无法加载版本信息",
         retry: "重试",
 
         downloadThanks: "感谢您的下载",
-        downloadThanksDescription: "您的下载应该已经开始。如果遇到问题，请查阅下方的设置指南。",
         downloadThanksFollowGuide: "请按照下面的设置指南完成安装。",
-        setupGuides: "设置指南",
-        recommendedGuide: "推荐指南",
-        basedOnYourSystem: "根据您的操作系统",
-        weRecommendReading: "我们建议您阅读",
         windowsSetupGuide: "Windows 设置指南",
         macosSetupGuide: "macOS 设置指南",
         linuxSetupGuide: "Linux 设置指南",
 
-        guideFor: "适用于",
         viewGuide: "查看指南",
         revokeCsAccountTitle: "彻底删除日冕账号以及与之相关的所有数据",
         revokeCsAccountMessage:
@@ -716,6 +656,31 @@ export const zhCN = {
             "删除账号成功，您的账号信息已经被删除，您将无法再使用该账号登录日冕工作室的任何服务。期待与您的再次相遇。",
 
         sponsorBadgeText: "荣誉股东",
-        talkIsCheap: "闲话少说"
+
+        paginationLabel: "分页",
+        previousPage: "上一页",
+        nextPage: "下一页",
+        pageSizeLabel: "每页条数",
+        verifyingSession: "验证会话",
+        adminNavigation: "管理导航",
+        userNavigation: "用户导航",
+        homeAriaLabel: "Corona Studio 首页",
+        mainNavigation: "主导航",
+        navigationMenu: "导航菜单",
+        languageSettings: "语言设置",
+        skipToContent: "跳转到正文",
+        errorPageTitle: "页面暂时不可用",
+        errorPageDescription: "请重试，或稍后返回。",
+        reloadPage: "重新加载",
+        fatalErrorTitle: "应用发生错误",
+        fatalErrorDescription: "页面遇到意外错误，请尝试重新加载。"
     }
-};
+} as const;
+
+type TranslationShape<T> = T extends string
+    ? string
+    : T extends object
+      ? { readonly [K in keyof T]: TranslationShape<T[K]> }
+      : T;
+
+export type TranslationResource = TranslationShape<typeof zhCN>;

@@ -10,7 +10,7 @@
 - 用户、赞助者、构建管理页面重复了共享管理表格规则。
 - AuthFormLayout 与构建开关存在多余 `!important`；首页通过强制工具类覆盖共享布局的后代选择器。
 - Board 与仪表盘图表存在指向未定义模块类名的引用。
-- Prettier 自动重排导入可能改变 Next.js 生产 CSS 顺序。
+- 格式化工具自动重排导入可能改变 Next.js 生产 CSS 顺序。
 
 ## 目录和职责
 
@@ -24,7 +24,6 @@
 | `src/components/marathon/*.module.css` | 控制台、数据表格等产品组件拥有的布局                                  |
 | `src/app/auth/layout.module.css`       | 认证路由布局                                                          |
 | `src/features/*.module.css`            | 页面专属布局、复杂交互、响应式规则                                    |
-| `src/ReactBits/**/*.module.css`        | 动画组件隔离样式；JS 动画选择器也必须使用模块导出的类名               |
 
 ## 如何选择样式方式
 
@@ -47,7 +46,7 @@ Tailwind 的顺序是 `theme → base → components → utilities`。全局入�
 
 普通组件规则不使用 `!important`。全局减少动画偏好保留强制规则，以压过局部 CSS 和工具类动画；JS 驱动的动画仍需要组件自己处理减少动画偏好。不要简单删除这些无障碍规则。
 
-全局样式只在根 layout 中导入。Prettier 已关闭导入排序，避免格式化改变 CSS 的加载顺序。CSS 声明的格式化仍使用现有插件。
+全局样式只在根 layout 中导入。Oxfmt 的 import 排序保留有副作用导入的相对顺序（`sortSideEffects: false`），避免格式化改变 CSS 的加载顺序；CSS 审计由 `pnpm lint:styles` 独立检查。
 
 ## 检查与验证
 
@@ -60,7 +59,7 @@ Tailwind 的顺序是 `theme → base → components → utilities`。全局入�
 
 ## 参考
 
-本次遵循仓库安装的 Next.js 16.3.8 样式指南，并对照官方文档：
+本次遵循仓库安装的 Next.js 16.4.6 样式指南，并对照官方文档：
 
 - [Next.js CSS：全局范围、CSS Modules 与导入顺序](https://nextjs.org/docs/app/getting-started/css)
 - [Tailwind CSS 主题变量](https://tailwindcss.com/docs/theme)

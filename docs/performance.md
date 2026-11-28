@@ -54,4 +54,4 @@ pnpm perf:audit http://localhost:3217 after 3 desktop
 
 浏览器额外检查发现：持久化英文后整页重新进入 `/lx` 和登录页时，存在 React #418 文本 hydration 警告；默认中文路径未出现该警告。语言恢复仍使用原来的全局 i18n 初始化逻辑，本次性能改动没有调整此行为，暂不宣称英文整页重载已通过 hydration 检查。
 
-实现参考：[Next.js lazy loading](https://nextjs.org/docs/app/guides/lazy-loading)、[package bundling](https://nextjs.org/docs/app/guides/package-bundling)，并以项目安装的 Next.js 16.3.8 文档为准。
+实现参考：[Next.js lazy loading](https://nextjs.org/docs/app/guides/lazy-loading)、[package bundling](https://nextjs.org/docs/app/guides/package-bundling)，并以项目安装的 Next.js 16.4.6 文档为准。
