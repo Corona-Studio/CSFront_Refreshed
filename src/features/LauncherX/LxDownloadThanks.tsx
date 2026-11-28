@@ -9,7 +9,7 @@ import { detectPlatform, getSavedOperatingSystem } from "@/helpers/PlatformHelpe
 
 const subscribe = () => () => {};
 const snapshot = () => getSavedOperatingSystem() ?? detectPlatform().os;
-function LxDownloadThanks() {
+export default function LxDownloadThanks() {
     const { t } = useTranslation();
     const os = useSyncExternalStore(subscribe, snapshot, () => null);
     const guides = [
@@ -48,4 +48,3 @@ function LxDownloadThanks() {
         </section>
     );
 }
-export const Component = () => <LxDownloadThanks />;

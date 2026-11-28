@@ -1,19 +1,19 @@
 "use client";
 /* oxlint-disable nextjs/no-img-element -- Crop previews use local blob URLs and exact pixel positioning. */
+import { useMutation } from "@tanstack/react-query";
 import { type ChangeEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Loading, notify } from "../../components/marathon/index.tsx";
-import { type CropPosition, exportAvatar, getAvatarCrop } from "../../helpers/AvatarCropHelper.ts";
-import { getStorageItemAsync } from "../../helpers/StorageHelper.ts";
-import { useNavigate } from "../../lib/navigation.ts";
-import { isSuccessfulResponse } from "../../requests/ApiConstants.ts";
-import { StoredAuthToken } from "../../requests/LxAuthRequests.ts";
-import { uploadUserAvatarAsync } from "../../requests/LxUserRequests.ts";
+import { Alert, Button, Loading, notify } from "@/components/marathon";
+import { type CropPosition, exportAvatar, getAvatarCrop } from "@/helpers/AvatarCropHelper";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { useNavigate } from "@/lib/navigation";
+import { assertOk } from "@/requests/ApiConstants";
+import { uploadUserAvatarAsync } from "@/requests/LxUserRequests";
 
 import styles from "./UserAvatar.module.css";
 
-function UserAvatar() {
+export default function UserAvatar() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const input = useRef<HTMLInputElement>(null);
@@ -25,10 +25,41 @@ function UserAvatar() {
     const [position, setPosition] = useState<CropPosition>({ x: 0.5, y: 0.5 });
     const [zoom, setZoom] = useState(1);
     const [error, setError] = useState("");
-    const [saving, setSaving] = useState(false);
     const [decoding, setDecoding] = useState(false);
     const ready = dimensions.width > 0;
     const crop = ready ? getAvatarCrop(dimensions.width, dimensions.height, zoom, position) : null;
+
+    const uploadMutation = useMutation({
+        mutationFn: async () => {
+            if (!image.current) throw new Error(t("avatarUploadFailed"));
+
+            const token = await getAuthTokenAsync();
+            if (!token) return "unauthorized" as const;
+
+            const blob = await exportAvatar(image.current, zoom, position);
+            const response = await uploadUserAvatarAsync(blob, token);
+            if (response.status === 401) return "unauthorized" as const;
+
+            assertOk(response, t("avatarUploadFailed"));
+            return "updated" as const;
+        },
+        onMutate: () => {
+            setError("");
+        },
+        onSuccess: (result) => {
+            if (result === "unauthorized") {
+                navigate("/auth/login?redirect=/user/avatar");
+                return;
+            }
+            void notify.success({ title: t("avatarUpdated"), duration: 3000 });
+            navigate("/user", { replace: true });
+        },
+        onError: () => {
+            setError(t("avatarUploadFailed"));
+        }
+    });
+
+    const saving = uploadMutation.isPending;
 
     useEffect(
         () => () => {
@@ -86,32 +117,9 @@ function UserAvatar() {
         setPosition(next.center);
     }
 
-    async function save() {
+    function save() {
         if (!image.current || !ready || saving || decoding) return;
-        setSaving(true);
-        setError("");
-        try {
-            const token = await getStorageItemAsync(StoredAuthToken);
-            if (!token) {
-                navigate("/auth/login?redirect=/user/avatar");
-                return;
-            }
-            const blob = await exportAvatar(image.current, zoom, position);
-            const response = await uploadUserAvatarAsync(blob, token);
-            if (response.status === 401) {
-                navigate("/auth/login?redirect=/user/avatar");
-                return;
-            }
-            if (!isSuccessfulResponse(response)) {
-                throw new Error(t("avatarUploadFailed"));
-            }
-            void notify.success({ title: t("avatarUpdated"), duration: 3000, placement: "top-right" });
-            navigate("/user", { replace: true });
-        } catch {
-            setError(t("avatarUploadFailed"));
-        } finally {
-            setSaving(false);
-        }
+        uploadMutation.mutate();
     }
 
     return (
@@ -233,18 +241,10 @@ function UserAvatar() {
                 <Button variant="outline" disabled={saving} onClick={() => navigate("/user")}>
                     {t("avatarCancel")}
                 </Button>
-                <Button
-                    theme="primary"
-                    loading={saving}
-                    disabled={!ready || decoding}
-                    onClick={() => {
-                        void save();
-                    }}>
+                <Button theme="primary" loading={saving} disabled={!ready || decoding} onClick={save}>
                     {t("avatarSave")}
                 </Button>
             </div>
         </section>
     );
 }
-
-export const Component = UserAvatar;

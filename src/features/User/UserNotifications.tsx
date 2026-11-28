@@ -2,22 +2,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Card, Empty, Loading } from "../../components/marathon/index.tsx";
-import { getLauncherNotificationsAsync } from "../../requests/LxNotificationRequests.ts";
+import { Alert, Button, Card, Empty, Loading } from "@/components/marathon";
+import { getLauncherNotificationsAsync } from "@/requests/LxNotificationRequests";
+import { queryKeys } from "@/requests/queryKeys";
 
 import styles from "./UserNotifications.module.css";
 
-function UserNotifications() {
+export default function UserNotifications() {
     const { t, i18n } = useTranslation();
     const notifications = useQuery({
-        queryKey: ["launcherNotifications"],
-        queryFn: getLauncherNotificationsAsync,
+        queryKey: queryKeys.notifications.launcher(),
+        queryFn: ({ signal }) => getLauncherNotificationsAsync({ signal }),
         staleTime: 60_000,
         retry: false
     });
 
     return (
-        <Card title={t("launcherNotifications")} bordered headerBordered>
+        <Card title={t("launcherNotifications")}>
             {notifications.isPending ? (
                 <div className={styles.loading}>
                     <Loading />
@@ -58,5 +59,3 @@ function UserNotifications() {
         </Card>
     );
 }
-
-export default UserNotifications;

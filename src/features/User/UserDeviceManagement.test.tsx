@@ -1,19 +1,20 @@
-// @vitest-environment jsdom
+/** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getStorageItemAsync } from "../../helpers/StorageHelper";
-import { getUserAllDevicesAsync, removeDeviceAsync } from "../../requests/LxUserRequests";
-import { Component } from "./UserDeviceManagement";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { getUserAllDevicesAsync, removeDeviceAsync } from "@/requests/LxUserRequests";
+
+import UserDeviceManagement from "./UserDeviceManagement";
 
 vi.mock("react-i18next", async (importOriginal) => ({
     ...(await importOriginal<typeof import("react-i18next")>()),
     useTranslation: () => ({ t: (key: string) => key })
 }));
-vi.mock("../../helpers/StorageHelper", () => ({ getStorageItemAsync: vi.fn() }));
-vi.mock("../../requests/LxUserRequests", () => ({
+vi.mock("@/helpers/StorageHelper", () => ({ getAuthTokenAsync: vi.fn() }));
+vi.mock("@/requests/LxUserRequests", () => ({
     getUserAllDevicesAsync: vi.fn(),
     removeDeviceAsync: vi.fn()
 }));
@@ -31,14 +32,14 @@ function renderPage() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
         <QueryClientProvider client={client}>
-            <Component />
+            <UserDeviceManagement />
         </QueryClientProvider>
     );
     return client;
 }
 
 beforeEach(() => {
-    vi.mocked(getStorageItemAsync).mockResolvedValue("token");
+    vi.mocked(getAuthTokenAsync).mockResolvedValue("token");
     vi.mocked(getUserAllDevicesAsync).mockResolvedValue({ status: 200, response: [device] });
     vi.mocked(removeDeviceAsync).mockResolvedValue({ status: 200, response: "ok" });
 });

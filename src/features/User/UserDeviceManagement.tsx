@@ -1,88 +1,80 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Monitor, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, Button, Dialog, Empty, Loading, notify } from "../../components/marathon/index.tsx";
-import { getStorageItemAsync } from "../../helpers/StorageHelper.ts";
-import { isSuccessfulResponse } from "../../requests/ApiConstants.ts";
-import { StoredAuthToken } from "../../requests/LxAuthRequests.ts";
-import type { UserDeviceInfo } from "../../requests/LxUserRequests.ts";
-import { getUserAllDevicesAsync, removeDeviceAsync } from "../../requests/LxUserRequests.ts";
-import Constants from "./../../helpers/Constants.ts";
+import { Alert, Button, Dialog, Empty, Loading, notify } from "@/components/marathon";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { useClipboardCopy } from "@/hooks/useClipboardCopy";
+import { assertOk, assertResponse } from "@/requests/ApiConstants";
+import { type UserDeviceInfo, getUserAllDevicesAsync, removeDeviceAsync } from "@/requests/LxUserRequests";
+import { queryKeys } from "@/requests/queryKeys";
 
 import styles from "./UserDeviceManagement.module.css";
 
-function UserDeviceManagement() {
+export default function UserDeviceManagement() {
     const { t } = useTranslation();
-    const [isLoading, setIsLoading] = useState(false);
+    const queryClient = useQueryClient();
     const [selectedDevice, setSelectedDevice] = useState<UserDeviceInfo | null>(null);
 
-    async function getUserAllDevicesImplAsync() {
-        const authToken = await getStorageItemAsync(StoredAuthToken);
-        return await getUserAllDevicesAsync(authToken ?? "");
-    }
+    const { copy } = useClipboardCopy({
+        onError: async () => {
+            await notify.error({
+                title: t("deviceCopyFailed"),
+                content: t("deviceCopyFailedDescription")
+            });
+        }
+    });
 
     const devices = useQuery({
-        queryKey: ["userDeviceList"],
-        queryFn: () =>
-            getUserAllDevicesImplAsync().then(async (r) => {
-                if (!r || !r.status) throw new Error(t("backendServerError"));
-                if (r.status === 404) throw new Error(t("userDeviceFetchFailedDescription"));
-                if (!r.response) throw new Error(t("backendServerError"));
+        queryKey: queryKeys.user.devices(),
+        queryFn: async ({ signal }) => {
+            const authToken = await getAuthTokenAsync();
+            const response = await getUserAllDevicesAsync(authToken, { signal });
+            if (!response.status) throw new Error(t("backendServerError"));
+            if (response.status === 404) throw new Error(t("userDeviceFetchFailedDescription"));
+            return assertResponse(response, t("backendServerError"));
+        }
+    });
 
-                return r.response;
-            })
+    const removeDeviceMutation = useMutation({
+        mutationFn: async (device: UserDeviceInfo) => {
+            const authToken = await getAuthTokenAsync();
+            if (!authToken) return null;
+
+            const response = await removeDeviceAsync(device, authToken);
+            if (!response.status) throw new Error(t("backendServerError"));
+            if (response.status === 404) throw new Error(t("deviceRemoveFailedDescription"));
+            assertOk(response, t("backendServerError"));
+            return device;
+        },
+        onSuccess: async (removed) => {
+            if (!removed) return;
+            await notify.success({
+                title: t("deviceRemoved"),
+                content: `${t("deviceRemoved")} - ${removed.computerName}`,
+                duration: 3000
+            });
+            setSelectedDevice(null);
+            await queryClient.invalidateQueries({ queryKey: queryKeys.user.devices() });
+        },
+        onError: async (error) => {
+            await notify.error({
+                title: t("deviceRemoveFailed"),
+                content: error.message,
+                duration: 3000
+            });
+        }
     });
 
     async function copyValueAsync(value: string, label: string) {
-        try {
-            await navigator.clipboard.writeText(value);
+        if (await copy(value)) {
             await notify.success({ title: t("copied"), content: label });
-        } catch {
-            await notify.error({ title: t("deviceCopyFailed"), content: t("deviceCopyFailedDescription") });
         }
     }
 
-    async function deleteDeviceAsync(device: UserDeviceInfo) {
-        const authToken = await getStorageItemAsync(StoredAuthToken);
-
-        if (!authToken || isLoading) return;
-
-        setIsLoading(true);
-        await removeDeviceAsync(device, authToken)
-            .then(async (r) => {
-                if (!r || !r.status) throw new Error(t("backendServerError"));
-                if (r.status === 404) throw new Error(t("deviceRemoveFailedDescription"));
-                if (!isSuccessfulResponse(r)) throw new Error(t("backendServerError"));
-
-                await notify.success({
-                    title: t("deviceRemoved"),
-                    content: `${t("deviceRemoved")} - ${device.computerName}`,
-                    placement: "top-right",
-                    duration: 3000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-
-                setSelectedDevice(null);
-                await devices.refetch();
-            })
-            .catch(async (error) => {
-                await notify.error({
-                    title: t("deviceRemoveFailed"),
-                    content: (error as Error).message,
-                    placement: "top-right",
-                    duration: 3000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-            })
-            .finally(() => setIsLoading(false));
-    }
+    const isRemoving = removeDeviceMutation.isPending;
 
     return (
         <section className={styles.page} aria-label={t("deviceManage")}>
@@ -99,7 +91,7 @@ function UserDeviceManagement() {
                     variant="outline"
                     icon={<RefreshCw />}
                     loading={devices.isFetching}
-                    disabled={isLoading}
+                    disabled={isRemoving}
                     onClick={() => void devices.refetch()}>
                     {t("refreshDevices")}
                 </Button>
@@ -107,7 +99,7 @@ function UserDeviceManagement() {
             {devices.error && (
                 <Alert
                     theme="error"
-                    message={(devices.error as Error).message}
+                    message={devices.error.message}
                     operation={
                         <Button variant="outline" onClick={() => void devices.refetch()}>
                             {t("retry")}
@@ -160,7 +152,7 @@ function UserDeviceManagement() {
                                     variant="text"
                                     size="small"
                                     className={styles.removeButton}
-                                    disabled={isLoading}
+                                    disabled={isRemoving}
                                     icon={<Trash2 />}
                                     aria-label={`${t("removeDevice")}: ${device.computerName}`}
                                     onClick={() => setSelectedDevice(device)}>
@@ -180,14 +172,16 @@ function UserDeviceManagement() {
                 header={t("confirmRemoveDevice")}
                 theme="danger"
                 confirmBtn={t("removeDevice")}
-                confirmLoading={isLoading}
+                confirmLoading={isRemoving}
                 onClose={() => setSelectedDevice(null)}
-                onConfirm={() => (selectedDevice ? deleteDeviceAsync(selectedDevice) : undefined)}>
+                onConfirm={() => {
+                    if (selectedDevice && !isRemoving) {
+                        removeDeviceMutation.mutate(selectedDevice);
+                    }
+                }}>
                 <p className={styles.confirmName}>{selectedDevice?.computerName}</p>
                 <p>{t("confirmRemoveDeviceDescription")}</p>
             </Dialog>
         </section>
     );
 }
-
-export const Component = () => UserDeviceManagement();
