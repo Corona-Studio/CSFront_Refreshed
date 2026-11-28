@@ -1,118 +1,64 @@
 "use client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-    Trash2 as DeleteIcon,
-    ExternalLink as LinkIcon,
-    Undo2 as RollbackIcon,
-    Star as StarIcon,
-    Languages as TranslateIcon,
-    UserRoundX as UserBlockedIcon
-} from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Undo2 as RollbackIcon } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Alert, Button, Loading, Space, notify } from "@/components/marathon";
+import { AdminContributionAcceptForm } from "@/features/Admin/AdminContributionAcceptForm";
 import {
-    Alert,
-    Button,
-    Card,
-    DataTable,
-    type DataTableColumn,
-    Dialog,
-    Input,
-    Loading,
-    Space,
-    Tag,
-    Textarea,
-    notify
-} from "../../components/marathon/index.tsx";
-import Constants from "../../helpers/Constants.ts";
-import { getStorageItemAsync } from "../../helpers/StorageHelper.ts";
-import { useNavigate } from "../../lib/navigation.ts";
+    AdminContributionActionDialog,
+    type ContributionType,
+    type PendingContributionAction
+} from "@/features/Admin/AdminContributionActionDialog";
+import { AdminContributionTables } from "@/features/Admin/AdminContributionTables";
 import {
-    type ThirdPartyInfoRatingRecord,
-    type UserContributedLink,
-    type UserContributedTag,
-    type UserContributedTranslation,
-    type UserContributionBase,
+    type ContributionAcceptFormErrors,
+    getSafeHttpUrl,
+    mergeContributionTag,
+    parseContributionTags,
+    validateContributionAcceptForm
+} from "@/features/Admin/contributionLink";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { useNavigate } from "@/lib/navigation";
+import {
     acceptContributionAsync,
     banContributionUserAsync,
     deleteContributionItemAsync,
     getPendingContributionDetailAsync
-} from "../../requests/AdminRequests.ts";
-import { isSuccessfulResponse } from "../../requests/ApiConstants.ts";
-import { StoredAuthToken } from "../../requests/LxAuthRequests.ts";
+} from "@/requests/AdminRequests";
+import { ApiError, assertOk, assertResponse } from "@/requests/ApiConstants";
+import { queryKeys } from "@/requests/queryKeys";
 
 import styles from "./AdminContributions.module.css";
 import tableStyles from "./AdminTable.module.css";
 
-type ContributionType = "translation" | "link" | "tag";
-
-type PendingAction =
-    | { kind: "delete"; contributionType: ContributionType; contributionId: string }
-    | { kind: "ban"; userId: string; userName: string }
-    | { kind: "accept" }
-    | undefined;
-
-interface ValidationErrors {
-    translatedName?: string;
-    link?: string;
-    tags?: string;
-}
-
-async function getAdminTokenAsync() {
-    return (await getStorageItemAsync(StoredAuthToken)) ?? "";
-}
-
-async function showSuccessAsync(title: string, content: string) {
-    await notify.success({
-        title,
-        content,
-        placement: "top-right",
-        duration: 3000,
-        offset: Constants.NotificationOffset,
-        closeBtn: true,
-        attach: () => document
-    });
-}
-
-async function showErrorAsync(title: string, content: string) {
-    await notify.error({
-        title,
-        content,
-        placement: "top-right",
-        duration: 4000,
-        offset: Constants.NotificationOffset,
-        closeBtn: true,
-        attach: () => document
-    });
-}
-
-function AdminContributionDetail() {
+export default function AdminContributionDetail() {
     const { t } = useTranslation();
-    const { resourceId = "" } = useParams<{ resourceId?: string }>();
+    const params = useParams<{ resourceId?: string }>();
+    const resourceId = typeof params?.resourceId === "string" ? params.resourceId : "";
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const initializedResourceId = useRef<string | undefined>(undefined);
     const [translatedName, setTranslatedName] = useState("");
     const [link, setLink] = useState("");
     const [tags, setTags] = useState("");
-    const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
-    const [pendingAction, setPendingAction] = useState<PendingAction>();
-    const [isMutating, setIsMutating] = useState(false);
+    const [validationErrors, setValidationErrors] = useState<ContributionAcceptFormErrors>({});
+    const [pendingAction, setPendingAction] = useState<PendingContributionAction>();
+
+    const detailQueryKey = queryKeys.admin.contributions.detail(resourceId);
 
     const detailQuery = useQuery({
-        queryKey: ["adminContribution", resourceId],
+        queryKey: detailQueryKey,
         enabled: resourceId.length > 0,
         retry: false,
-        queryFn: async () => {
-            const response = await getPendingContributionDetailAsync(await getAdminTokenAsync(), resourceId);
-
-            if (response?.status === 404) throw new Error(t("contributionNotFound"));
-            if (!response || response.status !== 200 || !response.response)
-                throw new Error(t("contributionDetailLoadFailedDescription"));
-
-            return response.response;
+        queryFn: async ({ signal }) => {
+            const response = await getPendingContributionDetailAsync(await getAuthTokenAsync(), resourceId, { signal });
+            if (response.status === 404) {
+                throw new ApiError(t("contributionNotFound"), 404, response.response);
+            }
+            return assertResponse(response, t("contributionDetailLoadFailedDescription"));
         }
     });
 
@@ -122,7 +68,7 @@ function AdminContributionDetail() {
 
         initializedResourceId.current = detail.resourceId;
         setTranslatedName(detail.translatedName ?? detail.translations[0]?.translatedName ?? "");
-        setLink(detail.links.find((item) => item.link)?.link ?? "");
+        setLink(detail.links.find((item) => getSafeHttpUrl(item.link))?.link?.trim() ?? "");
         setTags(
             [
                 ...new Set(detail.tags.map((item) => item.value?.trim()).filter((value): value is string => !!value))
@@ -130,263 +76,150 @@ function AdminContributionDetail() {
         );
     }, [detailQuery.data]);
 
-    function validateAcceptForm() {
-        const errors: ValidationErrors = {};
-
-        if (!translatedName.trim()) errors.translatedName = t("translatedNameRequired");
-        if (!link.trim()) {
-            errors.link = t("resourceLinkRequired");
-        } else {
-            try {
-                const parsed = new URL(link.trim());
-                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") errors.link = t("resourceLinkInvalid");
-            } catch {
-                errors.link = t("resourceLinkInvalid");
-            }
-        }
-        if (!tags.split(",").some((tag) => tag.trim().length > 0)) errors.tags = t("resourceTagsRequired");
-
-        setValidationErrors(errors);
-        return Object.keys(errors).length === 0;
-    }
-
-    async function refreshQueriesAsync() {
-        await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["adminContribution", resourceId] }),
-            queryClient.invalidateQueries({ queryKey: ["adminContributions"] })
-        ]);
-    }
-
-    async function runPendingActionAsync() {
-        if (!pendingAction) return;
-
-        const action = pendingAction;
-        setIsMutating(true);
-
-        try {
-            const token = await getAdminTokenAsync();
-
-            if (action.kind === "delete") {
-                const response = await deleteContributionItemAsync(
-                    token,
-                    action.contributionType,
-                    action.contributionId
-                );
-                if (!isSuccessfulResponse(response)) throw new Error(t("deleteContributionFailedDescription"));
-
-                await refreshQueriesAsync();
-                await showSuccessAsync(t("deleteContributionSucceeded"), t("deleteContributionSucceededDescription"));
-            } else if (action.kind === "ban") {
-                const response = await banContributionUserAsync(token, action.userId);
-                if (response?.status === 400) throw new Error(t("userAlreadyBanned"));
-                if (!isSuccessfulResponse(response)) throw new Error(t("banUserFailedDescription"));
-
-                await showSuccessAsync(
-                    t("banUserSucceeded"),
-                    t("banUserSucceededDescription", { user: action.userName })
-                );
-            } else {
-                const response = await acceptContributionAsync(token, resourceId, {
-                    translatedName: translatedName.trim(),
-                    link: link.trim(),
-                    tags: [
-                        ...new Set(
-                            tags
-                                .split(",")
-                                .map((tag) => tag.trim())
-                                .filter(Boolean)
-                        )
-                    ]
-                });
-                if (!isSuccessfulResponse(response)) throw new Error(t("acceptContributionFailedDescription"));
-
-                await queryClient.invalidateQueries({ queryKey: ["adminContributions"] });
-                await showSuccessAsync(t("acceptContributionSucceeded"), t("acceptContributionSucceededDescription"));
-                navigate("/admin/contributions");
-            }
-        } catch (error) {
-            const title =
-                action.kind === "delete"
-                    ? t("deleteContributionFailed")
-                    : action.kind === "ban"
-                      ? t("banUserFailed")
-                      : t("acceptContributionFailed");
-            await showErrorAsync(title, (error as Error).message);
-        } finally {
-            setIsMutating(false);
+    const deleteMutation = useMutation({
+        mutationFn: async ({
+            contributionType,
+            contributionId
+        }: {
+            contributionType: ContributionType;
+            contributionId: string;
+        }) => {
+            const response = await deleteContributionItemAsync(
+                await getAuthTokenAsync(),
+                contributionType,
+                contributionId
+            );
+            assertOk(response, t("deleteContributionFailedDescription"));
+        },
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: detailQueryKey }),
+                queryClient.invalidateQueries({ queryKey: queryKeys.admin.contributions.list() })
+            ]);
+            void notify.success({
+                title: t("deleteContributionSucceeded"),
+                content: t("deleteContributionSucceededDescription"),
+                duration: 3000
+            });
+        },
+        onError: (error) => {
+            void notify.error({
+                title: t("deleteContributionFailed"),
+                content: error.message,
+                duration: 4000
+            });
+        },
+        onSettled: () => {
             setPendingAction(undefined);
         }
-    }
+    });
 
-    function contributionActions(row: UserContributionBase, type: ContributionType, value?: string) {
-        return (
-            <div className={styles.actionGroup}>
-                <Button
-                    size="small"
-                    variant="outline"
-                    theme="primary"
-                    disabled={!value?.trim()}
-                    onClick={() => {
-                        const adoptedValue = value?.trim();
-                        if (!adoptedValue) return;
-
-                        if (type === "translation") {
-                            setTranslatedName(adoptedValue);
-                            setValidationErrors((errors) => ({ ...errors, translatedName: undefined }));
-                        } else if (type === "link") {
-                            setLink(adoptedValue);
-                            setValidationErrors((errors) => ({ ...errors, link: undefined }));
-                        } else {
-                            setTags((currentTags) =>
-                                [
-                                    ...new Set(
-                                        [...currentTags.split(","), adoptedValue]
-                                            .map((tag) => tag.trim())
-                                            .filter(Boolean)
-                                    )
-                                ].join(", ")
-                            );
-                            setValidationErrors((errors) => ({ ...errors, tags: undefined }));
-                        }
-                    }}>
-                    {t("adoptContribution")}
-                </Button>
-                <Button
-                    size="small"
-                    variant="outline"
-                    theme="danger"
-                    icon={<DeleteIcon />}
-                    onClick={() =>
-                        setPendingAction({ kind: "delete", contributionType: type, contributionId: row.id })
-                    }>
-                    {t("delete")}
-                </Button>
-                <Button
-                    size="small"
-                    variant="outline"
-                    theme="danger"
-                    icon={<UserBlockedIcon />}
-                    onClick={() => setPendingAction({ kind: "ban", userId: row.userId, userName: row.userName })}>
-                    {t("banUser")}
-                </Button>
-            </div>
-        );
-    }
-
-    const translationColumns = [
-        { colKey: "userName", title: t("contributor"), width: 180 },
-        { colKey: "userId", title: t("userId"), width: 280 },
-        { colKey: "translatedName", title: t("suggestedTranslation"), width: 220 },
-        {
-            colKey: "actions",
-            title: t("actions"),
-            width: 300,
-            fixed: "right",
-            cell: ({ row }) => contributionActions(row, "translation", row.translatedName)
-        }
-    ] satisfies DataTableColumn<UserContributedTranslation>[];
-
-    const linkColumns = [
-        { colKey: "userName", title: t("contributor"), width: 180 },
-        { colKey: "userId", title: t("userId"), width: 280 },
-        {
-            colKey: "link",
-            title: t("contributedLink"),
-            width: 320,
-            cell: ({ row }) =>
-                row.link ? (
-                    <a href={row.link} target="_blank" rel="noopener noreferrer">
-                        {row.link}
-                    </a>
-                ) : (
-                    "-"
-                )
+    const banMutation = useMutation({
+        mutationFn: async ({ userId }: { userId: string; userName: string }) => {
+            const response = await banContributionUserAsync(await getAuthTokenAsync(), userId);
+            if (response.status === 400) {
+                throw new ApiError(t("userAlreadyBanned"), 400, response.response);
+            }
+            assertOk(response, t("banUserFailedDescription"));
         },
-        {
-            colKey: "actions",
-            title: t("actions"),
-            width: 300,
-            fixed: "right",
-            cell: ({ row }) => contributionActions(row, "link", row.link)
-        }
-    ] satisfies DataTableColumn<UserContributedLink>[];
-
-    const tagColumns = [
-        { colKey: "userName", title: t("contributor"), width: 180 },
-        { colKey: "userId", title: t("userId"), width: 280 },
-        { colKey: "value", title: t("contributedTag"), width: 220 },
-        {
-            colKey: "actions",
-            title: t("actions"),
-            width: 300,
-            fixed: "right",
-            cell: ({ row }) => contributionActions(row, "tag", row.value)
-        }
-    ] satisfies DataTableColumn<UserContributedTag>[];
-
-    const ratingColumns = [
-        { colKey: "userName", title: t("contributor"), width: 180 },
-        { colKey: "userId", title: t("userId"), width: 280 },
-        {
-            colKey: "rate",
-            title: t("userRating"),
-            width: 120,
-            cell: ({ row }) => (
-                <Space size="small">
-                    <StarIcon />
-                    <span>{row.rate}</span>
-                </Space>
-            )
+        onSuccess: (_data, variables) => {
+            void notify.success({
+                title: t("banUserSucceeded"),
+                content: t("banUserSucceededDescription", { user: variables.userName }),
+                duration: 3000
+            });
         },
-        {
-            colKey: "actions",
-            title: t("actions"),
-            width: 150,
-            fixed: "right",
-            cell: ({ row }) => (
-                <Button
-                    size="small"
-                    variant="outline"
-                    theme="danger"
-                    icon={<UserBlockedIcon />}
-                    onClick={() => setPendingAction({ kind: "ban", userId: row.userId, userName: row.userName })}>
-                    {t("banUser")}
-                </Button>
-            )
+        onError: (error) => {
+            void notify.error({
+                title: t("banUserFailed"),
+                content: error.message,
+                duration: 4000
+            });
+        },
+        onSettled: () => {
+            setPendingAction(undefined);
         }
-    ] satisfies DataTableColumn<ThirdPartyInfoRatingRecord>[];
+    });
 
-    const actionDialog = (() => {
-        if (!pendingAction) return { title: "", body: "", theme: "warning" as const };
-        if (pendingAction.kind === "delete")
-            return {
-                title: t("confirmDeleteContribution"),
-                body: t("confirmDeleteContributionDescription", { id: pendingAction.contributionId }),
-                theme: "danger" as const
-            };
-        if (pendingAction.kind === "ban")
-            return {
-                title: t("confirmBanUser"),
-                body: t("confirmBanUserDescription", { user: pendingAction.userName || pendingAction.userId }),
-                theme: "danger" as const
-            };
-        return {
-            title: t("confirmAcceptContribution"),
-            body: t("confirmAcceptContributionDescription"),
-            theme: "warning" as const
-        };
-    })();
+    const acceptMutation = useMutation({
+        mutationFn: async () => {
+            const response = await acceptContributionAsync(await getAuthTokenAsync(), resourceId, {
+                translatedName: translatedName.trim(),
+                link: link.trim(),
+                tags: parseContributionTags(tags)
+            });
+            assertOk(response, t("acceptContributionFailedDescription"));
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.contributions.list() });
+            void notify.success({
+                title: t("acceptContributionSucceeded"),
+                content: t("acceptContributionSucceededDescription"),
+                duration: 3000
+            });
+            navigate("/admin/contributions");
+        },
+        onError: (error) => {
+            void notify.error({
+                title: t("acceptContributionFailed"),
+                content: error.message,
+                duration: 4000
+            });
+        },
+        onSettled: () => {
+            setPendingAction(undefined);
+        }
+    });
+
+    const isMutating = deleteMutation.isPending || banMutation.isPending || acceptMutation.isPending;
+
+    const handleAdopt = useCallback((type: ContributionType, adoptedValue: string) => {
+        if (type === "translation") {
+            setTranslatedName(adoptedValue);
+            setValidationErrors((errors) => ({ ...errors, translatedName: undefined }));
+        } else if (type === "link") {
+            setLink(adoptedValue);
+            setValidationErrors((errors) => ({ ...errors, link: undefined }));
+        } else {
+            setTags((currentTags) => mergeContributionTag(currentTags, adoptedValue));
+            setValidationErrors((errors) => ({ ...errors, tags: undefined }));
+        }
+    }, []);
+
+    const handleConfirmAction = useCallback(() => {
+        if (!pendingAction || isMutating) return;
+        if (pendingAction.kind === "delete") {
+            deleteMutation.mutate({
+                contributionType: pendingAction.contributionType,
+                contributionId: pendingAction.contributionId
+            });
+            return;
+        }
+        if (pendingAction.kind === "ban") {
+            banMutation.mutate({ userId: pendingAction.userId, userName: pendingAction.userName });
+            return;
+        }
+        acceptMutation.mutate();
+    }, [acceptMutation, banMutation, deleteMutation, isMutating, pendingAction]);
+
+    const handleSubmitAcceptForm = useCallback(() => {
+        const errors = validateContributionAcceptForm({ translatedName, link, tags }, t);
+        setValidationErrors(errors);
+        if (Object.keys(errors).length === 0) {
+            setPendingAction({ kind: "accept" });
+        }
+    }, [link, t, tags, translatedName]);
 
     if (detailQuery.error) {
         return (
-            <Space direction="vertical" size="large" className={styles.page}>
+            <Space direction="vertical" size="large" className={tableStyles.page}>
                 <Button icon={<RollbackIcon />} variant="outline" onClick={() => navigate("/admin/contributions")}>
                     {t("backToContributionList")}
                 </Button>
                 <Alert
                     theme="error"
                     title={t("contributionDetailLoadFailed")}
-                    message={(detailQuery.error as Error).message}
+                    message={detailQuery.error.message}
                     operation={<Button onClick={() => void detailQuery.refetch()}>{t("retry")}</Button>}
                 />
             </Space>
@@ -395,7 +228,7 @@ function AdminContributionDetail() {
 
     if (!detailQuery.data) {
         return (
-            <Space direction="vertical" size="large" className={styles.page}>
+            <Space direction="vertical" size="large" className={tableStyles.page}>
                 <div className={styles.detailHeader}>
                     <h2 className={styles.detailTitle}>{t("contributionDetail")}</h2>
                     <Button icon={<RollbackIcon />} variant="outline" onClick={() => navigate("/admin/contributions")}>
@@ -403,7 +236,7 @@ function AdminContributionDetail() {
                     </Button>
                 </div>
                 <div className={styles.loadingPanel} role="status" aria-label={t("contributionDetail")}>
-                    <Loading size="medium" />
+                    <Loading />
                 </div>
             </Space>
         );
@@ -412,11 +245,11 @@ function AdminContributionDetail() {
     const detail = detailQuery.data;
 
     return (
-        <Space direction="vertical" size="large" className={styles.page}>
+        <Space direction="vertical" size="large" className={tableStyles.page}>
             <div className={styles.detailHeader}>
                 <div>
-                    <h2 className={styles.detailTitle}>{detail?.originalName ?? t("contributionDetail")}</h2>
-                    <p className={styles.muted}>{detail?.translatedName || t("notTranslated")}</p>
+                    <h2 className={styles.detailTitle}>{detail.originalName || t("contributionDetail")}</h2>
+                    <p className={styles.muted}>{detail.translatedName || t("notTranslated")}</p>
                 </div>
                 <Button icon={<RollbackIcon />} variant="outline" onClick={() => navigate("/admin/contributions")}>
                     {t("backToContributionList")}
@@ -440,156 +273,34 @@ function AdminContributionDetail() {
                 </div>
             </div>
 
-            {detail.translations.length > 0 && (
-                <Card>
-                    <div className={styles.sectionTitle}>
-                        <h3>
-                            <TranslateIcon /> {t("translationContributions")}
-                        </h3>
-                        <p>{t("translationContributionDescription")}</p>
-                    </div>
-                    <DataTable<UserContributedTranslation>
-                        className={tableStyles.table}
-                        rowKey="id"
-                        hover
-                        data={detail.translations}
-                        columns={translationColumns}
-                    />
-                </Card>
-            )}
+            <AdminContributionTables detail={detail} onAdopt={handleAdopt} onRequestAction={setPendingAction} />
 
-            {detail.links.length > 0 && (
-                <Card>
-                    <div className={styles.sectionTitle}>
-                        <h3>
-                            <LinkIcon /> {t("linkContributions")}
-                        </h3>
-                    </div>
-                    <DataTable<UserContributedLink>
-                        className={tableStyles.table}
-                        rowKey="id"
-                        hover
-                        data={detail.links}
-                        columns={linkColumns}
-                    />
-                </Card>
-            )}
+            <AdminContributionAcceptForm
+                translatedName={translatedName}
+                link={link}
+                tags={tags}
+                validationErrors={validationErrors}
+                onTranslatedNameChange={setTranslatedName}
+                onLinkChange={setLink}
+                onTagsChange={setTags}
+                onClear={() => {
+                    setTranslatedName("");
+                    setLink("");
+                    setTags("");
+                    setValidationErrors({});
+                }}
+                onSubmit={handleSubmitAcceptForm}
+            />
 
-            {detail.tags.length > 0 && (
-                <Card>
-                    <div className={styles.sectionTitle}>
-                        <h3>{t("tagContributions")}</h3>
-                    </div>
-                    <DataTable<UserContributedTag>
-                        className={tableStyles.table}
-                        rowKey="id"
-                        hover
-                        data={detail.tags}
-                        columns={tagColumns}
-                    />
-                </Card>
-            )}
-
-            {detail.ratings.length > 0 && (
-                <Card>
-                    <div className={styles.sectionTitle}>
-                        <h3>
-                            <StarIcon /> {t("ratingContributions")}
-                        </h3>
-                    </div>
-                    <DataTable<ThirdPartyInfoRatingRecord>
-                        className={tableStyles.table}
-                        rowKey="id"
-                        hover
-                        data={detail.ratings}
-                        columns={ratingColumns}
-                    />
-                </Card>
-            )}
-
-            <Card>
-                <div className={styles.sectionTitle}>
-                    <h3>{t("finalResourceInformation")}</h3>
-                    <p>{t("finalResourceInformationDescription")}</p>
-                </div>
-                <div className={styles.acceptForm}>
-                    <div className={styles.acceptGrid}>
-                        <label>
-                            <span className={styles.fieldLabel}>{t("finalTranslatedName")}</span>
-                            <Input
-                                value={translatedName}
-                                status={validationErrors.translatedName ? "error" : "default"}
-                                onChange={(value) => setTranslatedName(String(value))}
-                            />
-                            {validationErrors.translatedName && (
-                                <div className={styles.fieldError}>{validationErrors.translatedName}</div>
-                            )}
-                        </label>
-                        <label>
-                            <span className={styles.fieldLabel}>{t("finalResourceLink")}</span>
-                            <Input
-                                value={link}
-                                status={validationErrors.link ? "error" : "default"}
-                                onChange={(value) => setLink(String(value))}
-                            />
-                            {validationErrors.link && <div className={styles.fieldError}>{validationErrors.link}</div>}
-                        </label>
-                        <label className={styles.fieldFull}>
-                            <span className={styles.fieldLabel}>{t("finalResourceTags")}</span>
-                            <Textarea
-                                value={tags}
-                                status={validationErrors.tags ? "error" : "default"}
-                                placeholder={t("resourceTagsPlaceholder")}
-                                autosize={{ minRows: 2, maxRows: 5 }}
-                                onChange={(value) => setTags(String(value))}
-                            />
-                            {validationErrors.tags && <div className={styles.fieldError}>{validationErrors.tags}</div>}
-                        </label>
-                    </div>
-                    <div className={styles.submitRow}>
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setTranslatedName("");
-                                setLink("");
-                                setTags("");
-                                setValidationErrors({});
-                            }}>
-                            {t("clear")}
-                        </Button>
-                        <Button
-                            theme="primary"
-                            onClick={() => {
-                                if (validateAcceptForm()) setPendingAction({ kind: "accept" });
-                            }}>
-                            {t("acceptAsOfficialResource")}
-                        </Button>
-                    </div>
-                </div>
-            </Card>
-
-            <Dialog
-                visible={!!pendingAction}
-                header={actionDialog.title}
-                theme={actionDialog.theme}
-                confirmLoading={isMutating}
-                closeOnOverlayClick={!isMutating}
-                closeOnEscKeydown={!isMutating}
-                onConfirm={runPendingActionAsync}
-                onClose={() => {
-                    if (!isMutating) setPendingAction(undefined);
-                }}>
-                <p>{actionDialog.body}</p>
-                {pendingAction?.kind === "accept" && (
-                    <Space breakLine>
-                        <Tag>{translatedName}</Tag>
-                        <Tag>{link}</Tag>
-                        <Tag>{tags}</Tag>
-                    </Space>
-                )}
-            </Dialog>
+            <AdminContributionActionDialog
+                pendingAction={pendingAction}
+                isMutating={isMutating}
+                translatedName={translatedName}
+                link={link}
+                tags={tags}
+                onConfirm={handleConfirmAction}
+                onClose={() => setPendingAction(undefined)}
+            />
         </Space>
     );
 }
-
-export const Component = () => AdminContributionDetail();

@@ -1,7 +1,8 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { Plus as AddIcon, Trash2 as DeleteIcon, Pencil as EditIcon, Search as SearchIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -16,18 +17,19 @@ import {
     Tag,
     Textarea,
     notify
-} from "../../components/marathon/index.tsx";
-import Constants from "../../helpers/Constants.ts";
-import { getStorageItemAsync } from "../../helpers/StorageHelper.ts";
+} from "@/components/marathon";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { useServerTableState } from "@/hooks/useServerTableState";
 import {
     type AdminNotificationInfo,
+    type NotificationWriteRequest,
     createAdminNotificationAsync,
     deleteAdminNotificationAsync,
     getAdminNotificationsAsync,
     updateAdminNotificationAsync
-} from "../../requests/AdminRequests.ts";
-import { isSuccessfulResponse } from "../../requests/ApiConstants.ts";
-import { StoredAuthToken } from "../../requests/LxAuthRequests.ts";
+} from "@/requests/AdminRequests";
+import { assertOk, assertResponse } from "@/requests/ApiConstants";
+import { queryKeys } from "@/requests/queryKeys";
 
 import styles from "./AdminManagement.module.css";
 import tableStyles from "./AdminTable.module.css";
@@ -40,149 +42,63 @@ interface NotificationDraft {
 
 const emptyDraft: NotificationDraft = { title: "", author: "", content: "" };
 
-async function getAdminTokenAsync() {
-    return (await getStorageItemAsync(StoredAuthToken)) ?? "";
+function NotificationContentCell({ notification }: { notification: AdminNotificationInfo }) {
+    return (
+        <div className={styles.notificationCell}>
+            <strong>{notification.title}</strong>
+            <span className={styles.contentPreview}>{notification.content}</span>
+        </div>
+    );
 }
 
-function AdminNotifications() {
-    const { t } = useTranslation();
-    const [searchInput, setSearchInput] = useState("");
-    const [search, setSearch] = useState("");
-    const [pagination, setPagination] = useState({ current: 1, pageSize: 20 });
-    const [editing, setEditing] = useState<AdminNotificationInfo>();
-    const [draft, setDraft] = useState<NotificationDraft>(emptyDraft);
-    const [formVisible, setFormVisible] = useState(false);
-    const [deleting, setDeleting] = useState<AdminNotificationInfo>();
-    const [isMutating, setIsMutating] = useState(false);
-    const [validationAttempted, setValidationAttempted] = useState(false);
+function NotificationAuthorCell({ author }: { author: string }) {
+    return <Tag>{author}</Tag>;
+}
 
-    useEffect(() => {
-        const timeout = window.setTimeout(() => {
-            setSearch(searchInput.trim());
-            setPagination((value) => ({ ...value, current: 1 }));
-        }, 350);
-        return () => window.clearTimeout(timeout);
-    }, [searchInput]);
+function NotificationActionsCell({
+    notification,
+    t,
+    onEdit,
+    onDelete
+}: {
+    notification: AdminNotificationInfo;
+    t: TFunction;
+    onEdit: (notification: AdminNotificationInfo) => void;
+    onDelete: (notification: AdminNotificationInfo) => void;
+}) {
+    return (
+        <div className={styles.actions}>
+            <Button variant="outline" icon={<EditIcon />} onClick={() => onEdit(notification)}>
+                {t("edit")}
+            </Button>
+            <Button theme="danger" variant="outline" icon={<DeleteIcon />} onClick={() => onDelete(notification)}>
+                {t("delete")}
+            </Button>
+        </div>
+    );
+}
 
-    const notificationsQuery = useQuery({
-        queryKey: ["adminNotifications", search, pagination.current, pagination.pageSize],
-        retry: false,
-        queryFn: async () => {
-            const response = await getAdminNotificationsAsync(
-                await getAdminTokenAsync(),
-                search,
-                pagination.current,
-                pagination.pageSize
-            );
-            if (!response || response.status !== 200 || !response.response)
-                throw new Error(t("notificationListLoadFailedDescription"));
-            return response.response;
-        }
-    });
-
-    function openCreateDialog() {
-        setEditing(undefined);
-        setDraft(emptyDraft);
-        setValidationAttempted(false);
-        setFormVisible(true);
-    }
-
-    function openEditDialog(notification: AdminNotificationInfo) {
-        setEditing(notification);
-        setDraft({ title: notification.title, author: notification.author, content: notification.content });
-        setValidationAttempted(false);
-        setFormVisible(true);
-    }
-
-    async function saveNotificationAsync() {
-        setValidationAttempted(true);
-        if (!draft.title.trim() || !draft.author.trim() || !draft.content.trim()) return;
-
-        setIsMutating(true);
-        try {
-            const token = await getAdminTokenAsync();
-            const request = { title: draft.title.trim(), author: draft.author.trim(), content: draft.content.trim() };
-            const response = editing
-                ? await updateAdminNotificationAsync(token, editing.id, request)
-                : await createAdminNotificationAsync(token, request);
-            if (!isSuccessfulResponse(response) || !response.response)
-                throw new Error(t("notificationSaveFailedDescription"));
-
-            setFormVisible(false);
-            await notificationsQuery.refetch();
-            await notify.success({
-                title: t("notificationSaveSucceeded"),
-                content: t(editing ? "notificationUpdatedDescription" : "notificationCreatedDescription"),
-                placement: "top-right",
-                duration: 3000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
-            });
-        } catch (error) {
-            await notify.error({
-                title: t("notificationSaveFailed"),
-                content: (error as Error).message,
-                placement: "top-right",
-                duration: 4000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
-            });
-        } finally {
-            setIsMutating(false);
-        }
-    }
-
-    async function deleteNotificationAsync() {
-        if (!deleting) return;
-        setIsMutating(true);
-        try {
-            const response = await deleteAdminNotificationAsync(await getAdminTokenAsync(), deleting.id);
-            if (!isSuccessfulResponse(response)) throw new Error(t("notificationDeleteFailedDescription"));
-
-            setDeleting(undefined);
-            if ((notificationsQuery.data?.items.length ?? 0) === 1 && pagination.current > 1)
-                setPagination((value) => ({ ...value, current: value.current - 1 }));
-            else await notificationsQuery.refetch();
-
-            await notify.success({
-                title: t("notificationDeleteSucceeded"),
-                content: t("notificationDeleteSucceededDescription"),
-                placement: "top-right",
-                duration: 3000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
-            });
-        } catch (error) {
-            await notify.error({
-                title: t("notificationDeleteFailed"),
-                content: (error as Error).message,
-                placement: "top-right",
-                duration: 4000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
-            });
-        } finally {
-            setIsMutating(false);
-        }
-    }
-
-    const columns = [
+function createAdminNotificationsColumns({
+    t,
+    onEdit,
+    onDelete
+}: {
+    t: TFunction;
+    onEdit: (notification: AdminNotificationInfo) => void;
+    onDelete: (notification: AdminNotificationInfo) => void;
+}): DataTableColumn<AdminNotificationInfo>[] {
+    return [
         {
             colKey: "notification",
             title: t("notification"),
             width: 420,
-            cell: ({ row }) => (
-                <div className={styles.notificationCell}>
-                    <strong>{row.title}</strong>
-                    <span className={styles.contentPreview}>{row.content}</span>
-                </div>
-            )
+            cell: ({ row }) => <NotificationContentCell notification={row} />
         },
         {
             colKey: "author",
             title: t("notificationAuthor"),
             width: 180,
-            cell: ({ row }) => <Tag variant="light">{row.author}</Tag>
+            cell: ({ row }) => <NotificationAuthorCell author={row.author} />
         },
         {
             colKey: "publishDate",
@@ -194,45 +110,162 @@ function AdminNotifications() {
             colKey: "actions",
             title: t("actions"),
             width: 180,
-            fixed: "right",
-            cell: ({ row }) => (
-                <div className={styles.actions}>
-                    <Button variant="outline" icon={<EditIcon />} onClick={() => openEditDialog(row)}>
-                        {t("edit")}
-                    </Button>
-                    <Button theme="danger" variant="outline" icon={<DeleteIcon />} onClick={() => setDeleting(row)}>
-                        {t("delete")}
-                    </Button>
-                </div>
-            )
+            cell: ({ row }) => <NotificationActionsCell notification={row} t={t} onEdit={onEdit} onDelete={onDelete} />
         }
-    ] satisfies DataTableColumn<AdminNotificationInfo>[];
+    ];
+}
+
+export default function AdminNotifications() {
+    const { t } = useTranslation();
+    const queryClient = useQueryClient();
+    const fieldIdPrefix = useId();
+    const table = useServerTableState({ initialPageSize: 20 });
+    const [editing, setEditing] = useState<AdminNotificationInfo>();
+    const [draft, setDraft] = useState<NotificationDraft>(emptyDraft);
+    const [formVisible, setFormVisible] = useState(false);
+    const [deleting, setDeleting] = useState<AdminNotificationInfo>();
+    const [validationAttempted, setValidationAttempted] = useState(false);
+
+    const notificationsQuery = useQuery({
+        queryKey: queryKeys.admin.notifications.list(table.queryParams),
+        retry: false,
+        queryFn: async ({ signal }) => {
+            const response = await getAdminNotificationsAsync(
+                await getAuthTokenAsync(),
+                table.queryParams.search,
+                table.queryParams.page,
+                table.queryParams.pageSize,
+                { signal }
+            );
+            return assertResponse(response, t("notificationListLoadFailedDescription"));
+        }
+    });
+
+    const saveMutation = useMutation({
+        mutationFn: async ({ editingId, request }: { editingId?: string; request: NotificationWriteRequest }) => {
+            const token = await getAuthTokenAsync();
+            const response = editingId
+                ? await updateAdminNotificationAsync(token, editingId, request)
+                : await createAdminNotificationAsync(token, request);
+            return assertResponse(response, t("notificationSaveFailedDescription"));
+        },
+        onSuccess: async (_data, variables) => {
+            setFormVisible(false);
+            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.notifications.all });
+            void notify.success({
+                title: t("notificationSaveSucceeded"),
+                content: t(variables.editingId ? "notificationUpdatedDescription" : "notificationCreatedDescription"),
+                duration: 3000
+            });
+        },
+        onError: (error) => {
+            void notify.error({
+                title: t("notificationSaveFailed"),
+                content: error.message,
+                duration: 4000
+            });
+        }
+    });
+
+    const deleteMutation = useMutation({
+        mutationFn: async (notification: AdminNotificationInfo) => {
+            const response = await deleteAdminNotificationAsync(await getAuthTokenAsync(), notification.id);
+            assertOk(response, t("notificationDeleteFailedDescription"));
+        },
+        onSuccess: async () => {
+            setDeleting(undefined);
+            if ((notificationsQuery.data?.items.length ?? 0) === 1 && table.page > 1) {
+                table.setPage(table.page - 1);
+            }
+            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.notifications.all });
+            void notify.success({
+                title: t("notificationDeleteSucceeded"),
+                content: t("notificationDeleteSucceededDescription"),
+                duration: 3000
+            });
+        },
+        onError: (error) => {
+            void notify.error({
+                title: t("notificationDeleteFailed"),
+                content: error.message,
+                duration: 4000
+            });
+        }
+    });
+
+    const isMutating = saveMutation.isPending || deleteMutation.isPending;
+
+    const openCreateDialog = useCallback(() => {
+        setEditing(undefined);
+        setDraft(emptyDraft);
+        setValidationAttempted(false);
+        setFormVisible(true);
+    }, []);
+
+    const openEditDialog = useCallback((notification: AdminNotificationInfo) => {
+        setEditing(notification);
+        setDraft({ title: notification.title, author: notification.author, content: notification.content });
+        setValidationAttempted(false);
+        setFormVisible(true);
+    }, []);
+
+    const handleSave = useCallback(() => {
+        setValidationAttempted(true);
+        const title = draft.title.trim();
+        const author = draft.author.trim();
+        const content = draft.content.trim();
+        if (!title || !author || !content || saveMutation.isPending) return;
+
+        saveMutation.mutate({
+            editingId: editing?.id,
+            request: { title, author, content }
+        });
+    }, [draft.author, draft.content, draft.title, editing?.id, saveMutation]);
+
+    const handleDelete = useCallback(() => {
+        if (!deleting || deleteMutation.isPending) return;
+        deleteMutation.mutate(deleting);
+    }, [deleteMutation, deleting]);
+
+    const columns = useMemo(
+        () =>
+            createAdminNotificationsColumns({
+                t,
+                onEdit: openEditDialog,
+                onDelete: setDeleting
+            }),
+        [openEditDialog, t]
+    );
+
+    const titleFieldId = `${fieldIdPrefix}-title`;
+    const authorFieldId = `${fieldIdPrefix}-author`;
+    const contentFieldId = `${fieldIdPrefix}-content`;
 
     return (
-        <Space direction="vertical" size="large" className={styles.page}>
+        <Space direction="vertical" size="large" className={tableStyles.page}>
             <Alert theme="info" message={t("notificationManagementDescription")} />
             {notificationsQuery.error && (
                 <Alert
                     theme="error"
                     title={t("notificationListLoadFailed")}
-                    message={(notificationsQuery.error as Error).message}
+                    message={notificationsQuery.error.message}
                     operation={<Button onClick={() => void notificationsQuery.refetch()}>{t("retry")}</Button>}
                 />
             )}
             <Card>
-                <div className={styles.toolbar}>
-                    <div>
+                <div className={`${tableStyles.toolbar} ${tableStyles.sectionToolbar}`}>
+                    <div className={tableStyles.listTitle}>
                         <h2>{t("notification")}</h2>
                         <p>{t("notificationCount", { count: notificationsQuery.data?.totalCount ?? 0 })}</p>
                     </div>
-                    <div className={styles.toolbarActions}>
+                    <div className={`${tableStyles.toolbarActions} ${styles.notificationsActions}`}>
                         <Input
-                            className={styles.searchInput}
-                            value={searchInput}
+                            className={`${tableStyles.searchInput} ${styles.notificationsSearch}`}
+                            value={table.searchInput}
                             clearable
                             prefixIcon={<SearchIcon />}
                             placeholder={t("searchNotifications")}
-                            onChange={(value) => setSearchInput(String(value))}
+                            onChange={table.setSearchInput}
                         />
                         <Button theme="primary" icon={<AddIcon />} onClick={openCreateDialog}>
                             {t("createNotification")}
@@ -242,20 +275,18 @@ function AdminNotifications() {
                 <DataTable<AdminNotificationInfo>
                     className={`${styles.managementTable} ${tableStyles.table}`}
                     rowKey="id"
-                    hover
                     loading={notificationsQuery.isLoading || notificationsQuery.isFetching}
                     data={notificationsQuery.data?.items ?? []}
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noNotifications")}
                     pagination={{
-                        current: pagination.current,
-                        pageSize: pagination.pageSize,
+                        current: table.pagination.current,
+                        pageSize: table.pagination.pageSize,
                         total: notificationsQuery.data?.totalCount ?? 0,
                         pageSizeOptions: [10, 20, 50, 100],
                         showPageSize: true,
-                        showJumper: true,
-                        onChange: ({ current, pageSize }) => setPagination({ current, pageSize })
+                        onChange: table.onPageChange
                     }}
                 />
             </Card>
@@ -266,41 +297,43 @@ function AdminNotifications() {
                 confirmLoading={isMutating}
                 closeOnOverlayClick={!isMutating}
                 width="min(680px, 92vw)"
-                onConfirm={saveNotificationAsync}
-                onClose={() => !isMutating && setFormVisible(false)}>
+                onConfirm={handleSave}
+                onClose={() => {
+                    if (!isMutating) setFormVisible(false);
+                }}>
                 <div className={styles.dialogForm}>
                     <div className={styles.field}>
-                        <label htmlFor="notification-title">{t("notificationTitle")}</label>
+                        <label htmlFor={titleFieldId}>{t("notificationTitle")}</label>
                         <Input
-                            maxlength={200}
-                            id="notification-title"
+                            maxLength={200}
+                            id={titleFieldId}
                             value={draft.title}
-                            onChange={(value) => setDraft((current) => ({ ...current, title: String(value) }))}
+                            onChange={(value) => setDraft((current) => ({ ...current, title: value }))}
                         />
                         {validationAttempted && !draft.title.trim() && (
                             <div className={styles.fieldError}>{t("fieldRequired")}</div>
                         )}
                     </div>
                     <div className={styles.field}>
-                        <label htmlFor="notification-author">{t("notificationAuthor")}</label>
+                        <label htmlFor={authorFieldId}>{t("notificationAuthor")}</label>
                         <Input
-                            maxlength={200}
-                            id="notification-author"
+                            maxLength={200}
+                            id={authorFieldId}
                             value={draft.author}
-                            onChange={(value) => setDraft((current) => ({ ...current, author: String(value) }))}
+                            onChange={(value) => setDraft((current) => ({ ...current, author: value }))}
                         />
                         {validationAttempted && !draft.author.trim() && (
                             <div className={styles.fieldError}>{t("fieldRequired")}</div>
                         )}
                     </div>
                     <div className={styles.field}>
-                        <label htmlFor="notification-content">{t("notificationContent")}</label>
+                        <label htmlFor={contentFieldId}>{t("notificationContent")}</label>
                         <Textarea
                             maxlength={20000}
                             autosize={{ minRows: 6, maxRows: 14 }}
-                            id="notification-content"
+                            id={contentFieldId}
                             value={draft.content}
-                            onChange={(value) => setDraft((current) => ({ ...current, content: String(value) }))}
+                            onChange={(value) => setDraft((current) => ({ ...current, content: value }))}
                         />
                         {validationAttempted && !draft.content.trim() && (
                             <div className={styles.fieldError}>{t("fieldRequired")}</div>
@@ -315,12 +348,12 @@ function AdminNotifications() {
                 theme="danger"
                 confirmLoading={isMutating}
                 closeOnOverlayClick={!isMutating}
-                onConfirm={deleteNotificationAsync}
-                onClose={() => !isMutating && setDeleting(undefined)}>
+                onConfirm={handleDelete}
+                onClose={() => {
+                    if (!isMutating) setDeleting(undefined);
+                }}>
                 <p>{t("confirmDeleteNotificationDescription", { title: deleting?.title })}</p>
             </Dialog>
         </Space>
     );
 }
-
-export const Component = () => AdminNotifications();

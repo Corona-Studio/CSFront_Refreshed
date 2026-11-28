@@ -1,3 +1,70 @@
+.page {
+    padding-bottom: 24px;
+    width: 100%;
+}
+
+.tableCard {
+    border-radius: 0;
+    overflow: hidden;
+}
+
+.tableCard :global([data-slot="card-content"]) {
+    padding: 0;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+
+.cardToolbar {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+}
+
+.sectionToolbar {
+    margin-bottom: 20px;
+}
+
+.listTitle {
+    display: flex;
+    flex-direction: column;
+}
+
+.listTitle h2,
+.listTitle h3 {
+    margin: 0;
+    color: var(--foreground);
+    font-weight: 600;
+    font-size: 17px;
+    line-height: 24px;
+}
+
+.listTitle p,
+.listTitle span {
+    margin: 4px 0 0;
+    color: var(--muted-foreground);
+    font-size: 13px;
+}
+
+.toolbarActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.searchInput {
+    width: var(--admin-search-width, min(380px, 100%));
+}
+
+.searchInput :global(input) {
+    border-radius: 0;
+}
+
 .table :global(th) {
     border-bottom: 1px solid var(--border);
     background: var(--muted);
@@ -28,6 +95,10 @@
 }
 
 @media (max-width: 768px) {
+    .searchInput {
+        width: 100%;
+    }
+
     .table :global([data-slot="table-container"]),
     .table :global([data-slot="pagination"]) {
         overflow-x: auto;

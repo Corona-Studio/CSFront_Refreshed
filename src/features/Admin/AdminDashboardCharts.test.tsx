@@ -1,11 +1,11 @@
-// @vitest-environment jsdom
+/** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TooltipProvider } from "../../components/ui/tooltip.tsx";
-import type { AdminDashboardOverview } from "../../requests/AdminRequests.ts";
-import AdminDashboardCharts from "./AdminDashboardCharts.tsx";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import AdminDashboardCharts from "@/features/Admin/AdminDashboardCharts";
+import type { AdminDashboardOverview } from "@/requests/AdminRequests";
 
 vi.mock("react-i18next", async (importOriginal) => ({
     ...(await importOriginal<typeof import("react-i18next")>()),
@@ -72,12 +72,13 @@ describe("admin dashboard charts", () => {
         expect(screen.queryByRole("tooltip")).toBeNull();
     });
 
-    it("exposes derived distributions and both new timelines", () => {
+    it("exposes derived distributions, timelines, and accessible chart data tables", () => {
         renderCharts();
         expect(screen.getByLabelText("dashboardUnverified: 4")).toBeTruthy();
         expect(screen.getByLabelText("dashboardUnpublished: 2")).toBeTruthy();
         expect(screen.getByLabelText("09:00 dashboardSucceeded: 8")).toBeTruthy();
         expect(screen.getByLabelText("2026-10-04 dashboardAcceptedContributions: 3")).toBeTruthy();
+        expect(screen.getAllByText("dashboardViewData")).toHaveLength(7);
     });
 
     it("supports a backend that has not yet returned the new fields and empty totals", () => {

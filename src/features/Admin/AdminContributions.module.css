@@ -1,17 +1,11 @@
-.page {
-    width: 100%;
+.contributionsSearch {
+    --admin-search-width: min(360px, 100%);
 }
 
-.toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 20px;
+.sectionTitle {
+    margin-bottom: 14px;
 }
 
-.toolbar h3,
 .sectionTitle h3 {
     margin: 0;
     font-weight: 600;
@@ -19,15 +13,10 @@
     line-height: 26px;
 }
 
-.toolbar p,
 .sectionTitle p,
 .muted {
     margin: 4px 0 0;
     color: var(--muted-foreground);
-}
-
-.searchInput {
-    width: min(360px, 100%);
 }
 
 .resourceCell {
@@ -143,10 +132,6 @@
     color: var(--muted-foreground);
 }
 
-.sectionTitle {
-    margin-bottom: 14px;
-}
-
 .actionGroup {
     display: flex;
     flex-wrap: wrap;
@@ -190,12 +175,8 @@
 }
 
 @media (max-width: 768px) {
-    .page :global(table) {
+    .contributionsTable :global(table) {
         min-width: 720px;
-    }
-
-    .page :global([data-slot="table-container"]) {
-        overflow-x: auto;
     }
 
     .statsGrid,
@@ -206,9 +187,5 @@
 
     .fieldFull {
         grid-column: auto;
-    }
-
-    .searchInput {
-        width: 100%;
     }
 }
