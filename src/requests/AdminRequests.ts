@@ -1,12 +1,13 @@
-import type IResponse from "../interfaces/IResponse.ts";
-import { buildHeader, deleteAsync, getAsync, patchAsync, postAsync, putAsync } from "./ApiConstants.ts";
-
-interface DashboardData {
-    type: string;
-    dataTitleKey: string;
-    dataDescKey: string;
-    count: string;
-}
+import type IResponse from "@/interfaces/IResponse";
+import {
+    type RequestOptions,
+    buildHeader,
+    deleteAsync,
+    getAsync,
+    patchAsync,
+    postAsync,
+    putAsync
+} from "@/requests/ApiConstants";
 
 export interface DashboardDistribution {
     key: string;
@@ -30,10 +31,6 @@ export interface AdminDashboardOverview {
     pendingContributions: DashboardDistribution[];
     loginHours?: { hour: number; succeeded: number; failed: number }[];
     acceptedContributionTrend?: { date: string; count: number }[];
-}
-
-export async function getDashboardOverviewAsync(token: string, days: number) {
-    return getAsync<AdminDashboardOverview>("/Admin/dashboard/overview", buildHeader(token, undefined, { days }));
 }
 
 export interface UserSponsorInfo {
@@ -78,6 +75,12 @@ export interface AdminUserInfo {
     qqVerified: boolean;
     isLockedOut: boolean;
     isLoginBanned: boolean;
+}
+
+export interface AdminRedemptionTransferResult {
+    source: AdminUserInfo;
+    target: AdminUserInfo;
+    transferredCount: number;
 }
 
 export interface PagedResult<T> {
@@ -154,60 +157,87 @@ export interface AcceptContributionRequest {
     tags: string[];
 }
 
-export async function getDashboardDataAsync(token: string): Promise<IResponse<DashboardData[]> | undefined> {
-    const endPoint = "/Admin/dashboard";
-
-    return await getAsync<DashboardData[]>(endPoint, buildHeader(token));
-}
-
-export async function querySponsorInfoAsync(
-    token: string,
-    email: string
-): Promise<IResponse<UserSponsorInfo> | undefined> {
-    const endPoint = "/Admin/sponsor/userInfo";
-
-    return await getAsync<UserSponsorInfo>(endPoint, buildHeader(token, undefined, { email }));
-}
-
-export async function setUserAsSponsorAsync(
-    token: string,
-    email: string
-): Promise<IResponse<UserSponsorInfo> | undefined> {
-    const endPoint = "/Admin/sponsor/set";
-
-    return await putAsync<UserSponsorInfo>(endPoint, { email }, buildHeader(token));
-}
-
-export async function getSponsorUsersAsync(
+function getAdminPageAsync<T>(
+    endpoint: string,
     token: string,
     search: string,
     page: number,
-    pageSize: number
-): Promise<IResponse<PagedResult<UserSponsorInfo>> | undefined> {
-    return await getAsync<PagedResult<UserSponsorInfo>>(
-        "/Admin/sponsor/users",
-        buildHeader(token, undefined, { search: search || undefined, page, pageSize })
+    pageSize: number,
+    options?: RequestOptions
+): Promise<IResponse<PagedResult<T>>> {
+    return getAsync<PagedResult<T>>(
+        endpoint,
+        buildHeader(token, undefined, { search: search || undefined, page, pageSize }, options?.signal)
     );
 }
 
-export async function getAdminBuildsAsync(token: string): Promise<IResponse<AdminBuildInfo[]> | undefined> {
-    return await getAsync<AdminBuildInfo[]>("/Admin/builds", buildHeader(token));
+export function getDashboardOverviewAsync(
+    token: string,
+    days: number,
+    options?: RequestOptions
+): Promise<IResponse<AdminDashboardOverview>> {
+    return getAsync<AdminDashboardOverview>(
+        "/Admin/dashboard/overview",
+        buildHeader(token, undefined, { days }, options?.signal)
+    );
 }
 
-export async function downloadAdminBuildAsync(token: string, buildId: string) {
+export function querySponsorInfoAsync(
+    token: string,
+    email: string,
+    options?: RequestOptions
+): Promise<IResponse<UserSponsorInfo>> {
+    return getAsync<UserSponsorInfo>(
+        "/Admin/sponsor/userInfo",
+        buildHeader(token, undefined, { email }, options?.signal)
+    );
+}
+
+export function setUserAsSponsorAsync(
+    token: string,
+    email: string,
+    options?: RequestOptions
+): Promise<IResponse<UserSponsorInfo>> {
+    return putAsync<UserSponsorInfo>(
+        "/Admin/sponsor/set",
+        { email },
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
+}
+
+export function getSponsorUsersAsync(
+    token: string,
+    search: string,
+    page: number,
+    pageSize: number,
+    options?: RequestOptions
+): Promise<IResponse<PagedResult<UserSponsorInfo>>> {
+    return getAdminPageAsync<UserSponsorInfo>("/Admin/sponsor/users", token, search, page, pageSize, options);
+}
+
+export function getAdminBuildsAsync(token: string, options?: RequestOptions): Promise<IResponse<AdminBuildInfo[]>> {
+    return getAsync<AdminBuildInfo[]>("/Admin/builds", buildHeader(token, undefined, undefined, options?.signal));
+}
+
+export function downloadAdminBuildAsync(
+    token: string,
+    buildId: string,
+    options?: RequestOptions
+): Promise<IResponse<Blob>> {
     return getAsync<Blob>(`/Admin/builds/${encodeURIComponent(buildId)}/download`, {
-        ...buildHeader(token),
+        ...buildHeader(token, undefined, undefined, options?.signal),
         responseType: "blob",
         timeout: 0
     });
 }
 
-export async function setBuildPublishedAsync(
+export function setBuildPublishedAsync(
     token: string,
     build: AdminBuildInfo,
-    isPublished: boolean
-): Promise<IResponse<AdminBuildInfo> | undefined> {
-    return await postAsync<AdminBuildInfo>(
+    isPublished: boolean,
+    options?: RequestOptions
+): Promise<IResponse<AdminBuildInfo>> {
+    return postAsync<AdminBuildInfo>(
         "/Admin/builds/published",
         {
             id: build.id,
@@ -218,122 +248,182 @@ export async function setBuildPublishedAsync(
             runtime: build.runtime,
             releaseDate: build.releaseDate
         },
-        buildHeader(token)
+        buildHeader(token, undefined, undefined, options?.signal)
     );
 }
 
-export async function refreshBuildCacheAsync(token: string): Promise<IResponse<BuildCacheRefreshResult> | undefined> {
-    return await postAsync<BuildCacheRefreshResult>("/Admin/builds/cache/refresh", {}, buildHeader(token));
+export function refreshBuildCacheAsync(
+    token: string,
+    options?: RequestOptions
+): Promise<IResponse<BuildCacheRefreshResult>> {
+    return postAsync<BuildCacheRefreshResult>(
+        "/Admin/builds/cache/refresh",
+        {},
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function getAdminUsersAsync(
+export function getAdminUsersAsync(
     token: string,
     search: string,
     page: number,
-    pageSize: number
-): Promise<IResponse<PagedResult<AdminUserInfo>> | undefined> {
-    return await getAsync<PagedResult<AdminUserInfo>>(
-        "/Admin/users",
-        buildHeader(token, undefined, { search: search || undefined, page, pageSize })
-    );
+    pageSize: number,
+    options?: RequestOptions
+): Promise<IResponse<PagedResult<AdminUserInfo>>> {
+    return getAdminPageAsync<AdminUserInfo>("/Admin/users", token, search, page, pageSize, options);
 }
 
-export async function updateAdminUserTypeAsync(
+export function updateAdminUserTypeAsync(
     token: string,
     userId: string,
-    userType: AdminUserType
-): Promise<IResponse<AdminUserInfo> | undefined> {
-    return await patchAsync<AdminUserInfo>(
+    userType: AdminUserType,
+    options?: RequestOptions
+): Promise<IResponse<AdminUserInfo>> {
+    return patchAsync<AdminUserInfo>(
         `/Admin/users/${encodeURIComponent(userId)}/type`,
         { userType },
-        buildHeader(token)
+        buildHeader(token, undefined, undefined, options?.signal)
     );
 }
 
-export async function getAdminNotificationsAsync(
+export function getAdminNotificationsAsync(
     token: string,
     search: string,
     page: number,
-    pageSize: number
-): Promise<IResponse<PagedResult<AdminNotificationInfo>> | undefined> {
-    return await getAsync<PagedResult<AdminNotificationInfo>>(
+    pageSize: number,
+    options?: RequestOptions
+): Promise<IResponse<PagedResult<AdminNotificationInfo>>> {
+    return getAdminPageAsync<AdminNotificationInfo>("/Admin/notifications", token, search, page, pageSize, options);
+}
+
+export function createAdminNotificationAsync(
+    token: string,
+    request: NotificationWriteRequest,
+    options?: RequestOptions
+): Promise<IResponse<AdminNotificationInfo>> {
+    return postAsync<AdminNotificationInfo>(
         "/Admin/notifications",
-        buildHeader(token, undefined, { search: search || undefined, page, pageSize })
+        request,
+        buildHeader(token, undefined, undefined, options?.signal)
     );
 }
 
-export async function createAdminNotificationAsync(
-    token: string,
-    request: NotificationWriteRequest
-): Promise<IResponse<AdminNotificationInfo> | undefined> {
-    return await postAsync<AdminNotificationInfo>("/Admin/notifications", request, buildHeader(token));
-}
-
-export async function updateAdminNotificationAsync(
+export function updateAdminNotificationAsync(
     token: string,
     id: string,
-    request: NotificationWriteRequest
-): Promise<IResponse<AdminNotificationInfo> | undefined> {
-    return await putAsync<AdminNotificationInfo>(
+    request: NotificationWriteRequest,
+    options?: RequestOptions
+): Promise<IResponse<AdminNotificationInfo>> {
+    return putAsync<AdminNotificationInfo>(
         `/Admin/notifications/${encodeURIComponent(id)}`,
         request,
-        buildHeader(token)
+        buildHeader(token, undefined, undefined, options?.signal)
     );
 }
 
-export async function deleteAdminNotificationAsync(token: string, id: string): Promise<IResponse<unknown> | undefined> {
-    return await deleteAsync<unknown>(`/Admin/notifications/${encodeURIComponent(id)}`, buildHeader(token));
-}
-
-export async function getPendingContributionsAsync(
-    token: string
-): Promise<IResponse<PendingContributionSummary[]> | undefined> {
-    return await getAsync<PendingContributionSummary[]>("/Admin/contributions", buildHeader(token));
-}
-
-export async function getPendingContributionDetailAsync(
+export function deleteAdminNotificationAsync(
     token: string,
-    resourceId: string
-): Promise<IResponse<PendingContributionDetail> | undefined> {
-    return await getAsync<PendingContributionDetail>(`/Admin/contributions/${resourceId}`, buildHeader(token));
+    id: string,
+    options?: RequestOptions
+): Promise<IResponse<unknown>> {
+    return deleteAsync<unknown>(
+        `/Admin/notifications/${encodeURIComponent(id)}`,
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function deleteContributionItemAsync(
+export function getPendingContributionsAsync(
     token: string,
-    resourceType: "translation" | "link" | "tag",
-    resourceId: string
-): Promise<IResponse<unknown> | undefined> {
-    return await deleteAsync<unknown>(`/Admin/contributions/${resourceType}/${resourceId}`, buildHeader(token));
+    options?: RequestOptions
+): Promise<IResponse<PendingContributionSummary[]>> {
+    return getAsync<PendingContributionSummary[]>(
+        "/Admin/contributions",
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function banContributionUserAsync(token: string, userId: string): Promise<IResponse<unknown> | undefined> {
-    return await postAsync<unknown>(`/User/${userId}/ban`, {}, buildHeader(token));
-}
-
-export async function acceptContributionAsync(
+export function getPendingContributionDetailAsync(
     token: string,
     resourceId: string,
-    request: AcceptContributionRequest
-): Promise<IResponse<unknown> | undefined> {
-    return await postAsync<unknown>(`/Admin/contributions/${resourceId}/accept`, request, buildHeader(token));
+    options?: RequestOptions
+): Promise<IResponse<PendingContributionDetail>> {
+    return getAsync<PendingContributionDetail>(
+        `/Admin/contributions/${encodeURIComponent(resourceId)}`,
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function resetAdminUserAvatarAsync(token: string, userId: string) {
-    return postAsync<unknown>(`/Admin/users/${encodeURIComponent(userId)}/avatar/reset`, {}, buildHeader(token));
+export function deleteContributionItemAsync(
+    token: string,
+    resourceType: "translation" | "link" | "tag",
+    resourceId: string,
+    options?: RequestOptions
+): Promise<IResponse<unknown>> {
+    return deleteAsync<unknown>(
+        `/Admin/contributions/${encodeURIComponent(resourceType)}/${encodeURIComponent(resourceId)}`,
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function setAdminUserLoginBanAsync(token: string, userId: string, isLoginBanned: boolean) {
+export function banContributionUserAsync(
+    token: string,
+    userId: string,
+    options?: RequestOptions
+): Promise<IResponse<unknown>> {
+    return postAsync<unknown>(
+        `/User/${encodeURIComponent(userId)}/ban`,
+        {},
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
+}
+
+export function acceptContributionAsync(
+    token: string,
+    resourceId: string,
+    request: AcceptContributionRequest,
+    options?: RequestOptions
+): Promise<IResponse<unknown>> {
+    return postAsync<unknown>(
+        `/Admin/contributions/${encodeURIComponent(resourceId)}/accept`,
+        request,
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
+}
+
+export function resetAdminUserAvatarAsync(
+    token: string,
+    userId: string,
+    options?: RequestOptions
+): Promise<IResponse<unknown>> {
+    return postAsync<unknown>(
+        `/Admin/users/${encodeURIComponent(userId)}/avatar/reset`,
+        {},
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
+}
+
+export function setAdminUserLoginBanAsync(
+    token: string,
+    userId: string,
+    isLoginBanned: boolean,
+    options?: RequestOptions
+): Promise<IResponse<AdminUserInfo>> {
     return patchAsync<AdminUserInfo>(
         `/Admin/users/${encodeURIComponent(userId)}/login-ban`,
         { isLoginBanned },
-        buildHeader(token)
+        buildHeader(token, undefined, undefined, options?.signal)
     );
 }
 
-export async function transferAdminUserRedemptionsAsync(token: string, sourceUserId: string, targetUserId: string) {
-    return postAsync<{ source: AdminUserInfo; target: AdminUserInfo; transferredCount: number }>(
+export function transferAdminUserRedemptionsAsync(
+    token: string,
+    sourceUserId: string,
+    targetUserId: string,
+    options?: RequestOptions
+): Promise<IResponse<AdminRedemptionTransferResult>> {
+    return postAsync<AdminRedemptionTransferResult>(
         `/Admin/users/${encodeURIComponent(sourceUserId)}/redemptions/transfer`,
         { targetUserId },
-        buildHeader(token)
+        buildHeader(token, undefined, undefined, options?.signal)
     );
 }

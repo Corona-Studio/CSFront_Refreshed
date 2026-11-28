@@ -1,152 +1,182 @@
-import { useSyncExternalStore } from "react";
+/** @vitest-environment jsdom */
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { applyTheme, getTheme, getThemePreference, setTheme, useTheme, useThemePreference } from "./ThemeDetector.ts";
+import {
+    applyTheme,
+    getCurrentPageTheme,
+    getTheme,
+    getThemePreference,
+    setTheme,
+    useTheme,
+    useThemeDetector,
+    useThemePreference
+} from "@/helpers/ThemeDetector";
 
-vi.mock("react", () => ({ useSyncExternalStore: vi.fn() }));
-
-describe("applyTheme", () => {
-    afterEach(() => vi.unstubAllGlobals());
-
-    it("applies the dark theme attribute and color scheme", () => {
-        const documentElement = {
-            removeAttribute: vi.fn(),
-            setAttribute: vi.fn(),
-            style: { colorScheme: "" }
-        };
-        vi.stubGlobal("document", { documentElement });
-
-        applyTheme("dark");
-
-        expect(documentElement.setAttribute).toHaveBeenCalledWith("theme-mode", "dark");
-        expect(documentElement.style.colorScheme).toBe("dark");
-    });
-
-    it("removes the dark theme attribute for light mode", () => {
-        const documentElement = {
-            removeAttribute: vi.fn(),
-            setAttribute: vi.fn(),
-            style: { colorScheme: "" }
-        };
-        vi.stubGlobal("document", { documentElement });
-
-        applyTheme("light");
-
-        expect(documentElement.removeAttribute).toHaveBeenCalledWith("theme-mode");
-        expect(documentElement.style.colorScheme).toBe("light");
-    });
-});
-
-describe("theme preferences", () => {
-    let storedValues: Map<string, string>;
+describe("ThemeDetector", () => {
     let mediaQuery: EventTarget & { matches: boolean };
-    let browserWindow: EventTarget;
-    let documentElement: {
-        setAttribute: ReturnType<typeof vi.fn>;
-        removeAttribute: ReturnType<typeof vi.fn>;
-        style: { colorScheme: string };
-    };
 
     beforeEach(() => {
-        storedValues = new Map();
+        localStorage.clear();
+        document.documentElement.removeAttribute("theme-mode");
+        document.documentElement.style.colorScheme = "";
         mediaQuery = Object.assign(new EventTarget(), { matches: false });
-        browserWindow = new EventTarget();
-        documentElement = { setAttribute: vi.fn(), removeAttribute: vi.fn(), style: { colorScheme: "" } };
-        vi.stubGlobal("document", { documentElement });
-        vi.stubGlobal("window", Object.assign(browserWindow, { matchMedia: vi.fn(() => mediaQuery) }));
-        vi.stubGlobal("localStorage", {
-            getItem: (key: string) => storedValues.get(key) ?? null,
-            setItem: (key: string, value: string) => storedValues.set(key, value)
+        Object.defineProperty(window, "matchMedia", {
+            configurable: true,
+            writable: true,
+            value: vi.fn(() => mediaQuery)
         });
-        vi.mocked(useSyncExternalStore).mockClear();
     });
 
-    afterEach(() => vi.unstubAllGlobals());
-
-    function useThemeSubscription(onChange = vi.fn()) {
-        useTheme();
-        const subscribe = vi.mocked(useSyncExternalStore).mock.calls[0][0];
-        return { onChange, unsubscribe: subscribe(onChange) };
-    }
-
-    it("defaults to the system theme for missing or invalid preferences", () => {
-        mediaQuery.matches = true;
-        expect(getThemePreference()).toBe("system");
-        expect(getTheme()).toBe("dark");
-        storedValues.set("theme", "invalid");
-        expect(getThemePreference()).toBe("system");
-        expect(getTheme()).toBe("dark");
+    afterEach(() => {
+        cleanup();
+        vi.unstubAllGlobals();
     });
 
-    it.each(["light", "dark"] as const)("preserves existing %s preferences regardless of the system", (theme) => {
-        storedValues.set("theme", theme);
-        mediaQuery.matches = theme !== "dark";
-        expect(getThemePreference()).toBe(theme);
-        expect(getTheme()).toBe(theme);
+    describe("applyTheme", () => {
+        it("applies the dark theme attribute and color scheme", () => {
+            applyTheme("dark");
+            expect(document.documentElement.getAttribute("theme-mode")).toBe("dark");
+            expect(document.documentElement.style.colorScheme).toBe("dark");
+        });
+
+        it("removes the dark theme attribute for light mode", () => {
+            applyTheme("dark");
+            applyTheme("light");
+            expect(document.documentElement.getAttribute("theme-mode")).toBeNull();
+            expect(document.documentElement.style.colorScheme).toBe("light");
+        });
+
+        it("does not throw during SSR when document is undefined", () => {
+            vi.stubGlobal("document", undefined);
+            expect(() => applyTheme("dark")).not.toThrow();
+        });
     });
 
-    it.each(["light", "dark", "system"] as const)("persists and applies the %s selection", (preference) => {
-        mediaQuery.matches = true;
-        const onChange = vi.fn();
-        browserWindow.addEventListener("csfront:theme-change", onChange);
-        setTheme(preference);
-        expect(storedValues.get("theme")).toBe(preference);
-        expect(getThemePreference()).toBe(preference);
-        expect(documentElement.style.colorScheme).toBe(preference === "system" ? "dark" : preference);
-        expect(onChange).toHaveBeenCalledOnce();
-    });
+    describe("theme preferences", () => {
+        it("defaults to the system theme for missing or invalid preferences", () => {
+            mediaQuery.matches = true;
+            expect(getThemePreference()).toBe("system");
+            expect(getTheme()).toBe("dark");
+            expect(getCurrentPageTheme()).toBe(true);
 
-    it("follows live system changes after switching back from a manual preference", () => {
-        setTheme("light");
-        const { onChange, unsubscribe } = useThemeSubscription();
-        setTheme("system");
-        onChange.mockClear();
-        mediaQuery.matches = true;
-        mediaQuery.dispatchEvent(new Event("change"));
-        expect(getTheme()).toBe("dark");
-        expect(documentElement.style.colorScheme).toBe("dark");
-        expect(storedValues.get("theme")).toBe("system");
-        expect(onChange).toHaveBeenCalledOnce();
-        mediaQuery.matches = false;
-        mediaQuery.dispatchEvent(new Event("change"));
-        expect(documentElement.style.colorScheme).toBe("light");
-        unsubscribe();
-        onChange.mockClear();
-        mediaQuery.dispatchEvent(new Event("change"));
-        browserWindow.dispatchEvent(new Event("csfront:theme-change"));
-        expect(onChange).not.toHaveBeenCalled();
-    });
+            localStorage.setItem("theme", "invalid");
+            expect(getThemePreference()).toBe("system");
+            expect(getTheme()).toBe("dark");
+        });
 
-    it("ignores system changes while a manual theme is selected", () => {
-        setTheme("light");
-        const { onChange, unsubscribe } = useThemeSubscription();
-        mediaQuery.matches = true;
-        mediaQuery.dispatchEvent(new Event("change"));
-        expect(documentElement.style.colorScheme).toBe("light");
-        expect(onChange).not.toHaveBeenCalled();
-        unsubscribe();
-    });
+        it.each(["light", "dark"] as const)("preserves existing %s preferences regardless of the system", (theme) => {
+            localStorage.setItem("theme", theme);
+            mediaQuery.matches = theme !== "dark";
+            expect(getThemePreference()).toBe(theme);
+            expect(getTheme()).toBe(theme);
+            expect(getCurrentPageTheme()).toBe(theme === "dark");
+        });
 
-    it("applies theme changes from other tabs and storage clearing", () => {
-        const { onChange, unsubscribe } = useThemeSubscription();
-        storedValues.set("theme", "dark");
-        browserWindow.dispatchEvent(Object.assign(new Event("storage"), { key: "theme" }));
-        expect(documentElement.style.colorScheme).toBe("dark");
-        expect(onChange).toHaveBeenCalledOnce();
-        storedValues.clear();
-        browserWindow.dispatchEvent(Object.assign(new Event("storage"), { key: null }));
-        expect(documentElement.style.colorScheme).toBe("light");
-        onChange.mockClear();
-        browserWindow.dispatchEvent(Object.assign(new Event("storage"), { key: "language" }));
-        expect(onChange).not.toHaveBeenCalled();
-        unsubscribe();
-    });
+        it.each(["light", "dark", "system"] as const)("persists and applies the %s selection", (preference) => {
+            mediaQuery.matches = true;
+            const onChange = vi.fn();
+            window.addEventListener("csfront:theme-change", onChange);
 
-    it("exposes the selected preference separately from the resolved theme", () => {
-        setTheme("system");
-        useThemePreference();
-        const [, getSnapshot] = vi.mocked(useSyncExternalStore).mock.calls[0];
-        expect(getSnapshot()).toBe("system");
-        expect(getTheme()).toBe("light");
+            setTheme(preference);
+
+            expect(localStorage.getItem("theme")).toBe(preference);
+            expect(getThemePreference()).toBe(preference);
+            expect(document.documentElement.style.colorScheme).toBe(preference === "system" ? "dark" : preference);
+            expect(onChange).toHaveBeenCalledOnce();
+            window.removeEventListener("csfront:theme-change", onChange);
+        });
+
+        it("follows live system changes after switching back from a manual preference", () => {
+            setTheme("light");
+            const { result, unmount } = renderHook(() => ({
+                theme: useTheme(),
+                preference: useThemePreference(),
+                isDark: useThemeDetector()
+            }));
+
+            expect(result.current).toEqual({ theme: "light", preference: "light", isDark: false });
+
+            act(() => {
+                setTheme("system");
+            });
+            expect(result.current).toEqual({ theme: "light", preference: "system", isDark: false });
+
+            act(() => {
+                mediaQuery.matches = true;
+                mediaQuery.dispatchEvent(new Event("change"));
+            });
+            expect(result.current).toEqual({ theme: "dark", preference: "system", isDark: true });
+            expect(document.documentElement.style.colorScheme).toBe("dark");
+            expect(localStorage.getItem("theme")).toBe("system");
+
+            act(() => {
+                mediaQuery.matches = false;
+                mediaQuery.dispatchEvent(new Event("change"));
+            });
+            expect(result.current).toEqual({ theme: "light", preference: "system", isDark: false });
+            expect(document.documentElement.style.colorScheme).toBe("light");
+
+            unmount();
+
+            mediaQuery.matches = true;
+            mediaQuery.dispatchEvent(new Event("change"));
+            expect(document.documentElement.style.colorScheme).toBe("light");
+        });
+
+        it("ignores system changes while a manual theme is selected", () => {
+            setTheme("light");
+            const { result } = renderHook(() => useTheme());
+            expect(result.current).toBe("light");
+
+            act(() => {
+                mediaQuery.matches = true;
+                mediaQuery.dispatchEvent(new Event("change"));
+            });
+            expect(result.current).toBe("light");
+            expect(document.documentElement.style.colorScheme).toBe("light");
+        });
+
+        it("applies theme changes from other tabs and storage clearing", () => {
+            const { result } = renderHook(() => useTheme());
+            expect(result.current).toBe("light");
+
+            act(() => {
+                localStorage.setItem("theme", "dark");
+                window.dispatchEvent(new StorageEvent("storage", { key: "theme" }));
+            });
+            expect(result.current).toBe("dark");
+            expect(document.documentElement.style.colorScheme).toBe("dark");
+
+            act(() => {
+                localStorage.clear();
+                window.dispatchEvent(new StorageEvent("storage", { key: null }));
+            });
+            expect(result.current).toBe("light");
+            expect(document.documentElement.style.colorScheme).toBe("light");
+
+            act(() => {
+                localStorage.setItem("theme", "dark");
+                window.dispatchEvent(new StorageEvent("storage", { key: "language" }));
+            });
+            expect(result.current).toBe("light");
+        });
+
+        it("exposes the selected preference separately from the resolved theme", () => {
+            setTheme("system");
+            const { result } = renderHook(() => ({
+                preference: useThemePreference(),
+                theme: useTheme()
+            }));
+            expect(result.current.preference).toBe("system");
+            expect(result.current.theme).toBe("light");
+        });
+
+        it("returns safe defaults during SSR when window is undefined", () => {
+            vi.stubGlobal("window", undefined);
+            expect(getThemePreference()).toBe("system");
+            expect(getTheme()).toBe("light");
+            expect(() => setTheme("dark")).not.toThrow();
+        });
     });
 });

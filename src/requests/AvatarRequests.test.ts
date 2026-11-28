@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 
-import { csBackend, isSuccessfulResponse } from "./ApiConstants.ts";
-import { uploadUserAvatarAsync } from "./LxUserRequests.ts";
+import { csBackend, isSuccessfulResponse } from "@/requests/ApiConstants";
+import { uploadUserAvatarAsync } from "@/requests/LxUserRequests";
 
 const originalAdapter = csBackend.defaults.adapter;
 afterEach(() => {

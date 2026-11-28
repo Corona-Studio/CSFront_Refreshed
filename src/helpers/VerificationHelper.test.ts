@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isVerificationCodeExpired } from "./VerificationHelper.ts";
+import { isVerificationCodeExpired } from "@/helpers/VerificationHelper";
 
 describe("verification code expiry", () => {
     const now = Date.parse("2026-09-27T12:00:00Z");

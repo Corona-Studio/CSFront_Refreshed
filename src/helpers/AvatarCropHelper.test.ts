@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getAvatarCrop } from "./AvatarCropHelper.ts";
+import { getAvatarCrop } from "@/helpers/AvatarCropHelper";
 
 describe("square avatar cropping", () => {
     it.each([

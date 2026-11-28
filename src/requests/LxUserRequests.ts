@@ -1,8 +1,8 @@
-import type IResponse from "../interfaces/IResponse.ts";
-import { buildHeader, deleteAsync, getAsync, postAsync } from "./ApiConstants.ts";
-import type { RegistrationVerificationInfo } from "./LxAuthRequests.ts";
+import type IResponse from "@/interfaces/IResponse";
+import { type RequestOptions, buildHeader, deleteAsync, getAsync, postAsync } from "@/requests/ApiConstants";
+import type { RegistrationVerificationInfo } from "@/requests/LxAuthRequests";
 
-interface UserChannelInfo {
+export interface UserChannelInfo {
     branch: string;
     channel: number;
 }
@@ -16,48 +16,60 @@ export interface UserDeviceInfo {
     mac: string;
 }
 
-export async function getUserCurrentChannelAsync(token: string): Promise<IResponse<UserChannelInfo> | undefined> {
-    const endPoint = "/Build/user/channel/current";
-
-    return await getAsync<UserChannelInfo>(endPoint, buildHeader(token));
+export function getUserCurrentChannelAsync(
+    token: string,
+    options?: RequestOptions
+): Promise<IResponse<UserChannelInfo>> {
+    return getAsync<UserChannelInfo>(
+        "/Build/user/channel/current",
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function getUserAllDevicesAsync(token: string): Promise<IResponse<UserDeviceInfo[]> | undefined> {
-    const endPoint = "/Device/fetch/all";
-
-    return await getAsync<UserDeviceInfo[]>(endPoint, buildHeader(token));
+export function getUserAllDevicesAsync(token: string, options?: RequestOptions): Promise<IResponse<UserDeviceInfo[]>> {
+    return getAsync<UserDeviceInfo[]>("/Device/fetch/all", buildHeader(token, undefined, undefined, options?.signal));
 }
 
-export async function removeDeviceAsync(device: UserDeviceInfo, token: string): Promise<IResponse<string> | undefined> {
-    const endPoint = "/Device/remove";
-
-    return await deleteAsync(endPoint, buildHeader(token, device));
+export function removeDeviceAsync(
+    device: UserDeviceInfo,
+    token: string,
+    options?: RequestOptions
+): Promise<IResponse<string>> {
+    return deleteAsync<string>("/Device/remove", buildHeader(token, device, undefined, options?.signal));
 }
 
-export async function checkUserIsPaidAsync(token: string): Promise<IResponse<boolean> | undefined> {
-    const endPoint = "/User/isPaid";
-
-    return await getAsync(endPoint, buildHeader(token));
+export function checkUserIsPaidAsync(token: string, options?: RequestOptions): Promise<IResponse<boolean>> {
+    return getAsync<boolean>("/User/isPaid", buildHeader(token, undefined, undefined, options?.signal));
 }
 
-export async function getCurrentVerificationAsync(token: string): Promise<IResponse<RegistrationVerificationInfo>> {
-    return await postAsync("/User/verification/current", {}, buildHeader(token));
+export function getCurrentVerificationAsync(
+    token: string,
+    options?: RequestOptions
+): Promise<IResponse<RegistrationVerificationInfo>> {
+    return postAsync<RegistrationVerificationInfo>(
+        "/User/verification/current",
+        {},
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function revokeUserAccountAsync(token: string): Promise<IResponse<string> | undefined> {
-    const endPoint = "/User/revoke";
-
-    return await deleteAsync(endPoint, buildHeader(token));
+export function revokeUserAccountAsync(token: string, options?: RequestOptions): Promise<IResponse<string>> {
+    return deleteAsync<string>("/User/revoke", buildHeader(token, undefined, undefined, options?.signal));
 }
 
-export async function redeemAsync(orderNumber: string, token: string): Promise<IResponse<string> | undefined> {
-    const endPoint = `Afdian/redeem/${orderNumber}`;
-
-    return await getAsync(endPoint, buildHeader(token));
+export function redeemAsync(orderNumber: string, token: string, options?: RequestOptions): Promise<IResponse<string>> {
+    return getAsync<string>(
+        `/Afdian/redeem/${encodeURIComponent(orderNumber)}`,
+        buildHeader(token, undefined, undefined, options?.signal)
+    );
 }
 
-export async function uploadUserAvatarAsync(image: Blob, token: string): Promise<IResponse<string>> {
+export function uploadUserAvatarAsync(
+    image: Blob,
+    token: string,
+    options?: RequestOptions
+): Promise<IResponse<string>> {
     const form = new FormData();
     form.append("file", image, "avatar.png");
-    return await postAsync("/Avatar/upload", form, buildHeader(token));
+    return postAsync<string>("/Avatar/upload", form, buildHeader(token, undefined, undefined, options?.signal));
 }
