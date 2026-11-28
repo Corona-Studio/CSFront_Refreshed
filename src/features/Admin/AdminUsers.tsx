@@ -1,396 +1,241 @@
 "use client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-    CircleCheck as CheckCircleIcon,
-    CircleX as CloseCircleIcon,
-    Copy as CopyIcon,
-    LockKeyhole as LockOnIcon,
-    Search as SearchIcon,
-    Users as UsergroupIcon
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Search as SearchIcon, Users as UsergroupIcon } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Alert, Button, Card, DataTable, Input, Space, notify } from "@/components/marathon";
 import {
-    Alert,
-    Button,
-    Card,
-    DataTable,
-    type DataTableColumn,
-    Dialog,
-    Input,
-    Select,
-    Space,
-    Tag,
-    notify
-} from "../../components/marathon/index.tsx";
-import Constants from "../../helpers/Constants.ts";
-import { getStorageItemAsync } from "../../helpers/StorageHelper.ts";
+    type PendingRoleChange,
+    type PendingUserAction,
+    TransferRedemptionsDialog,
+    UserAccountActionDialog,
+    UserRoleChangeDialog
+} from "@/features/Admin/AdminUserDialogs";
+import { createAdminUsersColumns } from "@/features/Admin/AdminUsersColumns";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { useClipboardCopy } from "@/hooks/useClipboardCopy";
+import { useServerTableState } from "@/hooks/useServerTableState";
 import {
     type AdminUserInfo,
-    AdminUserType,
     type PagedResult,
     getAdminUsersAsync,
     resetAdminUserAvatarAsync,
     setAdminUserLoginBanAsync,
     transferAdminUserRedemptionsAsync,
     updateAdminUserTypeAsync
-} from "../../requests/AdminRequests.ts";
-import { isSuccessfulResponse, lxBackendUrl } from "../../requests/ApiConstants.ts";
-import { StoredAuthToken } from "../../requests/LxAuthRequests.ts";
+} from "@/requests/AdminRequests";
+import { ApiError, assertOk, assertResponse } from "@/requests/ApiConstants";
+import { queryKeys } from "@/requests/queryKeys";
 
 import tableStyles from "./AdminTable.module.css";
 import styles from "./AdminUsers.module.css";
 
-const userRoleKeys = {
-    [AdminUserType.User]: "userRoleUser",
-    [AdminUserType.Reader]: "userRoleReader",
-    [AdminUserType.Reviewer]: "userRoleReviewer",
-    [AdminUserType.ProjectManager]: "userRoleProjectManager",
-    [AdminUserType.Admin]: "userRoleAdmin"
-} as const;
-
-async function getAdminTokenAsync() {
-    return (await getStorageItemAsync(StoredAuthToken)) ?? "";
-}
-
-function getInitial(user: AdminUserInfo) {
-    return (user.userName.trim()[0] ?? user.email?.trim()[0] ?? "?").toLocaleUpperCase();
-}
-
-function UserAvatar({ user, version = 0 }: { user: AdminUserInfo; version?: number }) {
-    const [imageFailed, setImageFailed] = useState(false);
-
-    return (
-        <span className={styles.avatar} aria-hidden="true">
-            {imageFailed ? (
-                getInitial(user)
-            ) : (
-                // oxlint-disable-next-line nextjs/no-img-element -- Versioned user avatars use the configurable external API directly.
-                <img
-                    src={`${lxBackendUrl}/Avatar/${encodeURIComponent(user.id)}?v=${version}`}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    onError={() => setImageFailed(true)}
-                />
-            )}
-        </span>
-    );
-}
-
-function AdminUsers() {
+export default function AdminUsers() {
     const { t } = useTranslation();
-    const roleOptions = () =>
-        Object.values(AdminUserType)
-            .filter((value): value is AdminUserType => typeof value === "number")
-            .map((value) => ({ label: t(userRoleKeys[value]), value }));
     const queryClient = useQueryClient();
-    const [searchInput, setSearchInput] = useState("");
-    const [search, setSearch] = useState("");
-    const [pagination, setPagination] = useState({ current: 1, pageSize: 20 });
-    const [pendingChange, setPendingChange] = useState<{ user: AdminUserInfo; userType: AdminUserType }>();
-    const [isUpdating, setIsUpdating] = useState(false);
-    const [pendingAction, setPendingAction] = useState<{
-        user: AdminUserInfo;
-        type: "resetAvatar" | "ban" | "unban";
-    }>();
+    const table = useServerTableState({ initialPageSize: 20 });
+    const [pendingChange, setPendingChange] = useState<PendingRoleChange>();
+    const [pendingAction, setPendingAction] = useState<PendingUserAction>();
     const [transferSource, setTransferSource] = useState<AdminUserInfo>();
     const [targetUserId, setTargetUserId] = useState("");
     const [transferTarget, setTransferTarget] = useState<AdminUserInfo>();
-    const [transferLoading, setTransferLoading] = useState(false);
-    const [actionLoading, setActionLoading] = useState(false);
     const [avatarVersions, setAvatarVersions] = useState<Record<string, number>>({});
 
-    useEffect(() => {
-        const timeout = window.setTimeout(() => {
-            setSearch(searchInput.trim());
-            setPagination((value) => ({ ...value, current: 1 }));
-        }, 350);
-        return () => window.clearTimeout(timeout);
-    }, [searchInput]);
+    const listQueryKey = queryKeys.admin.users.list(table.queryParams);
 
-    const queryKey = ["adminUsers", search, pagination.current, pagination.pageSize];
     const usersQuery = useQuery({
-        queryKey,
-        queryFn: async () => {
+        queryKey: listQueryKey,
+        queryFn: async ({ signal }) => {
             const response = await getAdminUsersAsync(
-                await getAdminTokenAsync(),
-                search,
-                pagination.current,
-                pagination.pageSize
+                await getAuthTokenAsync(),
+                table.queryParams.search,
+                table.queryParams.page,
+                table.queryParams.pageSize,
+                { signal }
             );
-            if (!response || response.status !== 200 || !response.response)
-                throw new Error(t("userListLoadFailedDescription"));
-            return response.response;
+            return assertResponse(response, t("userListLoadFailedDescription"));
         }
     });
 
-    async function copyUserIdAsync(userId: string) {
-        await navigator.clipboard.writeText(userId);
-        await notify.success({
-            title: t("userIdCopied"),
-            content: userId,
-            placement: "top-right",
-            duration: 1600,
-            offset: Constants.NotificationOffset,
-            attach: () => document
-        });
-    }
+    const { copy: copyUserId } = useClipboardCopy({
+        onSuccess: (userId) => {
+            void notify.success({
+                title: t("userIdCopied"),
+                content: userId,
+                duration: 1600
+            });
+        },
+        onError: () => {
+            void notify.error({
+                title: t("deviceCopyFailed"),
+                duration: 3000
+            });
+        }
+    });
 
-    async function confirmIdentityChangeAsync() {
-        if (!pendingChange) return;
-        setIsUpdating(true);
-        try {
-            const response = await updateAdminUserTypeAsync(
-                await getAdminTokenAsync(),
-                pendingChange.user.id,
-                pendingChange.userType
-            );
-            if (!response || response.status !== 200 || !response.response) {
-                throw new Error(
-                    response?.status === 409 ? t("userRoleProtectedDescription") : t("userRoleUpdateFailedDescription")
-                );
+    const updateRoleMutation = useMutation({
+        mutationFn: async (change: PendingRoleChange) => {
+            const response = await updateAdminUserTypeAsync(await getAuthTokenAsync(), change.user.id, change.userType);
+            if (response.status === 409) {
+                throw new ApiError(t("userRoleProtectedDescription"), 409, response.response);
             }
-
-            queryClient.setQueryData<PagedResult<AdminUserInfo>>(queryKey, (data) =>
+            return assertResponse(response, t("userRoleUpdateFailedDescription"));
+        },
+        onSuccess: (updatedUser, change) => {
+            queryClient.setQueryData<PagedResult<AdminUserInfo>>(listQueryKey, (data) =>
                 data
                     ? {
                           ...data,
-                          items: data.items.map((user) =>
-                              user.id === response.response!.id ? response.response! : user
-                          )
+                          items: data.items.map((user) => (user.id === updatedUser.id ? updatedUser : user))
                       }
                     : data
             );
-            await notify.success({
+            void notify.success({
                 title: t("userRoleUpdateSucceeded"),
-                content: t("userRoleUpdateSucceededDescription", { user: pendingChange.user.userName }),
-                placement: "top-right",
-                duration: 3000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
+                content: t("userRoleUpdateSucceededDescription", { user: change.user.userName }),
+                duration: 3000
             });
             setPendingChange(undefined);
-        } catch (error) {
-            await notify.error({
+        },
+        onError: (error) => {
+            void notify.error({
                 title: t("userRoleUpdateFailed"),
-                content: (error as Error).message,
-                placement: "top-right",
-                duration: 4000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
+                content: error.message,
+                duration: 4000
             });
-        } finally {
-            setIsUpdating(false);
         }
-    }
+    });
 
-    async function confirmUserActionAsync() {
-        if (!pendingAction || actionLoading) return;
-        setActionLoading(true);
-        try {
-            const token = await getAdminTokenAsync();
+    const userActionMutation = useMutation({
+        mutationFn: async (action: PendingUserAction) => {
+            const token = await getAuthTokenAsync();
             const response =
-                pendingAction.type === "resetAvatar"
-                    ? await resetAdminUserAvatarAsync(token, pendingAction.user.id)
-                    : await setAdminUserLoginBanAsync(token, pendingAction.user.id, pendingAction.type === "ban");
-            if (response.status === 409) throw new Error(t("userBanProtected"));
-            if (!isSuccessfulResponse(response)) throw new Error(t("userOperationFailed"));
-            if (pendingAction.type === "resetAvatar") {
-                setAvatarVersions((versions) => ({ ...versions, [pendingAction.user.id]: Date.now() }));
+                action.type === "resetAvatar"
+                    ? await resetAdminUserAvatarAsync(token, action.user.id)
+                    : await setAdminUserLoginBanAsync(token, action.user.id, action.type === "ban");
+            if (response.status === 409) {
+                throw new ApiError(t("userBanProtected"), 409, response.response);
             }
-            await queryClient.invalidateQueries({ queryKey: ["adminUsers"] });
+            assertOk(response, t("userOperationFailed"));
+        },
+        onSuccess: async (_data, action) => {
+            if (action.type === "resetAvatar") {
+                setAvatarVersions((versions) => ({ ...versions, [action.user.id]: Date.now() }));
+            }
+            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.users.all });
             void notify.success({
                 title: t("userOperationSucceeded"),
-                placement: "top-right",
-                duration: 3000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
+                duration: 3000
             });
             setPendingAction(undefined);
-        } catch (error) {
+        },
+        onError: (error) => {
             void notify.error({
                 title: t("userOperationFailed"),
-                content: (error as Error).message,
-                placement: "top-right",
-                duration: 4000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
+                content: error.message,
+                duration: 4000
             });
-        } finally {
-            setActionLoading(false);
         }
-    }
+    });
 
-    async function confirmTransferAsync() {
-        if (!transferSource || transferLoading) return;
-        setTransferLoading(true);
-        try {
-            const token = await getAdminTokenAsync();
-            if (!transferTarget) {
-                const response = await getAdminUsersAsync(token, targetUserId.trim(), 1, 100);
-                const target = response?.response?.items.find((user) => user.id === targetUserId.trim());
-                if (
-                    response?.status !== 200 ||
-                    !target ||
-                    target.id === transferSource.id ||
-                    target.isPaid ||
-                    target.isLoginBanned
-                )
-                    throw new Error(t("transferTargetInvalid"));
-                setTransferTarget(target);
-                return;
+    const lookupTransferTargetMutation = useMutation({
+        mutationFn: async ({ source, rawTargetId }: { source: AdminUserInfo; rawTargetId: string }) => {
+            const trimmedId = rawTargetId.trim();
+            const response = await getAdminUsersAsync(await getAuthTokenAsync(), trimmedId, 1, 100);
+            const page = assertResponse(response, t("transferTargetInvalid"));
+            const target = page.items.find((user) => user.id === trimmedId);
+            if (!target || target.id === source.id || target.isPaid || target.isLoginBanned) {
+                throw new Error(t("transferTargetInvalid"));
             }
-            const response = await transferAdminUserRedemptionsAsync(token, transferSource.id, transferTarget.id);
-            if (!isSuccessfulResponse(response)) throw new Error(t("transferRedemptionsFailed"));
-            await queryClient.invalidateQueries({ queryKey: ["adminUsers"] });
+            return target;
+        },
+        onSuccess: (target) => {
+            setTransferTarget(target);
+        },
+        onError: (error) => {
+            void notify.error({
+                title: t("userOperationFailed"),
+                content: error.message,
+                duration: 4000
+            });
+        }
+    });
+
+    const executeTransferMutation = useMutation({
+        mutationFn: async ({ source, target }: { source: AdminUserInfo; target: AdminUserInfo }) => {
+            const response = await transferAdminUserRedemptionsAsync(await getAuthTokenAsync(), source.id, target.id);
+            assertOk(response, t("transferRedemptionsFailed"));
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.users.all });
             setTransferSource(undefined);
+            setTransferTarget(undefined);
             void notify.success({
                 title: t("userOperationSucceeded"),
-                placement: "top-right",
-                duration: 3000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
+                duration: 3000
             });
-        } catch (error) {
+        },
+        onError: (error) => {
             void notify.error({
                 title: t("userOperationFailed"),
-                content: (error as Error).message,
-                placement: "top-right",
-                duration: 4000,
-                offset: Constants.NotificationOffset,
-                attach: () => document
+                content: error.message,
+                duration: 4000
             });
-        } finally {
-            setTransferLoading(false);
         }
-    }
+    });
 
-    const columns = [
-        {
-            colKey: "user",
-            title: t("userAccount"),
-            width: 420,
-            cell: ({ row }) => (
-                <div className={styles.userCell}>
-                    <UserAvatar
-                        key={`${row.id}:${avatarVersions[row.id] ?? 0}`}
-                        user={row}
-                        version={avatarVersions[row.id]}
-                    />
-                    <div className={styles.userDetails}>
-                        <div className={styles.nameRow}>
-                            <strong title={row.userName}>{row.userName || t("unnamedUser")}</strong>
-                            <button
-                                type="button"
-                                className={styles.idButton}
-                                title={`${t("copyUserId")}: ${row.id}`}
-                                aria-label={`${t("copyUserId")}: ${row.id}`}
-                                onClick={() => void copyUserIdAsync(row.id)}>
-                                <span>{row.id.slice(0, 8)}</span>
-                                <CopyIcon />
-                            </button>
-                        </div>
-                        <span className={styles.email}>{row.email?.trim() || t("noEmail")}</span>
-                    </div>
-                </div>
-            )
+    const isBusy = updateRoleMutation.isPending || userActionMutation.isPending;
+    const isTransferBusy = lookupTransferTargetMutation.isPending || executeTransferMutation.isPending;
+
+    const handleCopyUserId = useCallback(
+        (userId: string) => {
+            void copyUserId(userId);
         },
-        {
-            colKey: "status",
-            title: t("accountStatus"),
-            width: 240,
-            cell: ({ row }) => (
-                <div className={styles.statusList}>
-                    <span className={`${styles.emailStatus} ${row.qqVerified ? styles.verified : styles.unverified}`}>
-                        {row.qqVerified ? <CheckCircleIcon /> : <CloseCircleIcon />}
-                        {t(row.qqVerified ? "qqVerified" : "qqUnverified")}
-                    </span>
-                    {row.isPaid && (
-                        <Tag size="small" theme="primary" variant="light">
-                            {t("sponsorBadgeText")}
-                        </Tag>
-                    )}
-                    {row.isLoginBanned && (
-                        <Tag size="small" theme="danger" variant="light">
-                            <LockOnIcon />
-                            {t("userLoginBanned")}
-                        </Tag>
-                    )}
-                    {!row.isLoginBanned && row.isLockedOut && (
-                        <Tag size="small" theme="danger" variant="light">
-                            <LockOnIcon />
-                            {t("accountLocked")}
-                        </Tag>
-                    )}
-                </div>
-            )
-        },
-        {
-            colKey: "userType",
-            title: t("userIdentity"),
-            width: 190,
-            cell: ({ row }) => (
-                <div className={styles.roleControl}>
-                    <Select
-                        ariaLabel={`${t("userIdentity")} · ${row.userName}`}
-                        size="small"
-                        className={styles.roleSelect}
-                        value={row.userType}
-                        disabled={isUpdating || actionLoading}
-                        options={roleOptions()}
-                        onChange={(value) => setPendingChange({ user: row, userType: Number(value) as AdminUserType })}
-                    />
-                </div>
-            )
-        },
-        {
-            colKey: "operations",
-            title: t("userOperations"),
-            width: 220,
-            fixed: "right",
-            cell: ({ row }) => (
-                <Space size="small" breakLine>
-                    {row.isPaid && (
-                        <Button
-                            size="small"
-                            variant="text"
-                            theme="primary"
-                            disabled={isUpdating || actionLoading || transferLoading}
-                            onClick={() => {
-                                setTransferSource(row);
-                                setTargetUserId("");
-                                setTransferTarget(undefined);
-                            }}>
-                            {t("transferRedemptions")}
-                        </Button>
-                    )}
-                    <Button
-                        size="small"
-                        variant="text"
-                        theme="primary"
-                        disabled={isUpdating || actionLoading}
-                        onClick={() => setPendingAction({ user: row, type: "resetAvatar" })}>
-                        {t("resetUserAvatar")}
-                    </Button>
-                    <Button
-                        size="small"
-                        variant="text"
-                        theme={row.isLoginBanned ? "primary" : "danger"}
-                        disabled={isUpdating || actionLoading}
-                        onClick={() => setPendingAction({ user: row, type: row.isLoginBanned ? "unban" : "ban" })}>
-                        {t(row.isLoginBanned ? "unbanUserLogin" : "banUserLogin")}
-                    </Button>
-                </Space>
-            )
+        [copyUserId]
+    );
+
+    const handleOpenTransfer = useCallback((user: AdminUserInfo) => {
+        setTransferSource(user);
+        setTargetUserId("");
+        setTransferTarget(undefined);
+    }, []);
+
+    const handleConfirmTransfer = useCallback(() => {
+        if (!transferSource || isTransferBusy) return;
+        if (!transferTarget) {
+            lookupTransferTargetMutation.mutate({ source: transferSource, rawTargetId: targetUserId });
+            return;
         }
-    ] satisfies DataTableColumn<AdminUserInfo>[];
+        executeTransferMutation.mutate({ source: transferSource, target: transferTarget });
+    }, [
+        executeTransferMutation,
+        isTransferBusy,
+        lookupTransferTargetMutation,
+        targetUserId,
+        transferSource,
+        transferTarget
+    ]);
+
+    const columns = useMemo(
+        () =>
+            createAdminUsersColumns({
+                t,
+                avatarVersions,
+                isBusy,
+                isTransferBusy,
+                onCopyUserId: handleCopyUserId,
+                onSelectRole: setPendingChange,
+                onOpenTransfer: handleOpenTransfer,
+                onRequestAction: setPendingAction
+            }),
+        [avatarVersions, handleCopyUserId, handleOpenTransfer, isBusy, isTransferBusy, t]
+    );
 
     const totalCount = usersQuery.data?.totalCount ?? 0;
 
     return (
-        <Space direction="vertical" size="large" className={styles.page}>
+        <Space direction="vertical" size="large" className={tableStyles.page}>
             <section className={styles.hero}>
                 <div className={styles.heroLead}>
                     <span className={styles.heroIcon}>
@@ -403,7 +248,7 @@ function AdminUsers() {
                 </div>
                 <div className={styles.totalMetric}>
                     <strong>{totalCount.toLocaleString()}</strong>
-                    <span>{t(search ? "matchingUsers" : "totalUsers")}</span>
+                    <span>{t(table.search ? "matchingUsers" : "totalUsers")}</span>
                 </div>
             </section>
 
@@ -411,133 +256,82 @@ function AdminUsers() {
                 <Alert
                     theme="error"
                     title={t("userListLoadFailed")}
-                    message={(usersQuery.error as Error).message}
+                    message={usersQuery.error.message}
                     operation={<Button onClick={() => void usersQuery.refetch()}>{t("retry")}</Button>}
                 />
             )}
 
-            <Card className={styles.usersCard}>
-                <div className={styles.toolbar}>
-                    <div className={styles.listTitle}>
-                        <h3>{t(search ? "searchResults" : "allUserAccounts")}</h3>
+            <Card className={tableStyles.tableCard}>
+                <div className={`${tableStyles.toolbar} ${tableStyles.cardToolbar}`}>
+                    <div className={tableStyles.listTitle}>
+                        <h3>{t(table.search ? "searchResults" : "allUserAccounts")}</h3>
                         <span>{t("managedUserCount", { count: totalCount.toLocaleString() })}</span>
                     </div>
                     <Input
-                        className={styles.searchInput}
-                        value={searchInput}
+                        className={tableStyles.searchInput}
+                        value={table.searchInput}
                         clearable
                         prefixIcon={<SearchIcon />}
                         placeholder={t("searchUsers")}
-                        onChange={(value) => setSearchInput(String(value))}
+                        onChange={table.setSearchInput}
                     />
                 </div>
                 <DataTable<AdminUserInfo>
                     className={`${styles.usersTable} ${tableStyles.table}`}
                     rowKey="id"
-                    hover
                     loading={usersQuery.isLoading || usersQuery.isFetching}
                     data={usersQuery.data?.items ?? []}
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noUsers")}
                     pagination={{
-                        current: pagination.current,
-                        pageSize: pagination.pageSize,
+                        current: table.pagination.current,
+                        pageSize: table.pagination.pageSize,
                         total: totalCount,
                         pageSizeOptions: [10, 20, 50, 100],
                         showPageSize: true,
-                        showJumper: true,
-                        onChange: ({ current, pageSize }) => setPagination({ current, pageSize })
+                        onChange: table.onPageChange
                     }}
                 />
             </Card>
 
-            <Dialog
-                visible={!!transferSource}
-                header={t("transferRedemptions")}
-                theme="warning"
-                confirmLoading={transferLoading}
-                closeOnOverlayClick={!transferLoading}
-                onConfirm={confirmTransferAsync}
-                onClose={() => !transferLoading && setTransferSource(undefined)}>
-                <p>{t("transferRedemptionsDescription", { user: transferSource?.userName })}</p>
-                <Input
-                    aria-label={t("transferTargetUserId")}
-                    placeholder={t("transferTargetUserId")}
-                    value={targetUserId}
-                    disabled={transferLoading}
-                    onChange={(value) => {
-                        setTargetUserId(String(value));
-                        setTransferTarget(undefined);
-                    }}
-                />
-                {transferTarget && (
-                    <Alert
-                        theme="warning"
-                        message={t("confirmTransferRedemptions", {
-                            source: transferSource?.userName,
-                            target: transferTarget.userName,
-                            id: transferTarget.id
-                        })}
-                    />
-                )}
-            </Dialog>
+            <TransferRedemptionsDialog
+                transferSource={transferSource}
+                targetUserId={targetUserId}
+                transferTarget={transferTarget}
+                loading={isTransferBusy}
+                onTargetUserIdChange={(value) => {
+                    setTargetUserId(value);
+                    setTransferTarget(undefined);
+                }}
+                onConfirm={handleConfirmTransfer}
+                onClose={() => {
+                    setTransferSource(undefined);
+                    setTransferTarget(undefined);
+                }}
+            />
 
-            <Dialog
-                visible={!!pendingAction}
-                theme="warning"
-                confirmLoading={actionLoading}
-                header={t(
-                    pendingAction?.type === "resetAvatar"
-                        ? "resetUserAvatar"
-                        : pendingAction?.type === "ban"
-                          ? "banUserLogin"
-                          : "unbanUserLogin"
-                )}
-                closeOnOverlayClick={!actionLoading}
-                onConfirm={confirmUserActionAsync}
-                onClose={() => !actionLoading && setPendingAction(undefined)}>
-                <div className={styles.changeSummary}>
-                    <strong>{pendingAction?.user.userName}</strong>
-                    <span>{pendingAction?.user.email?.trim() || t("noEmail")}</span>
-                </div>
-                <p>
-                    {t(
-                        pendingAction?.type === "resetAvatar"
-                            ? "confirmResetUserAvatar"
-                            : pendingAction?.type === "ban"
-                              ? "confirmBanUserLogin"
-                              : "confirmUnbanUserLogin",
-                        { user: pendingAction?.user.userName }
-                    )}
-                </p>
-            </Dialog>
+            <UserAccountActionDialog
+                pendingAction={pendingAction}
+                loading={userActionMutation.isPending}
+                onConfirm={() => {
+                    if (pendingAction && !userActionMutation.isPending) {
+                        userActionMutation.mutate(pendingAction);
+                    }
+                }}
+                onClose={() => setPendingAction(undefined)}
+            />
 
-            <Dialog
-                visible={!!pendingChange}
-                header={t("confirmUserRoleChange")}
-                theme="warning"
-                confirmLoading={isUpdating}
-                closeOnOverlayClick={!isUpdating}
-                onConfirm={confirmIdentityChangeAsync}
-                onClose={() => !isUpdating && setPendingChange(undefined)}>
-                <div className={styles.changeSummary}>
-                    {pendingChange && <UserAvatar key={pendingChange.user.id} user={pendingChange.user} />}
-                    <div>
-                        <strong>{pendingChange?.user.userName}</strong>
-                        <span>{pendingChange?.user.email?.trim() || t("noEmail")}</span>
-                    </div>
-                </div>
-                <p>
-                    {t("confirmUserRoleChangeDescription", {
-                        user: pendingChange?.user.userName,
-                        role: pendingChange ? t(userRoleKeys[pendingChange.userType]) : ""
-                    })}
-                </p>
-                <Alert theme="warning" message={t("userRoleTokenNotice")} />
-            </Dialog>
+            <UserRoleChangeDialog
+                pendingChange={pendingChange}
+                loading={updateRoleMutation.isPending}
+                onConfirm={() => {
+                    if (pendingChange && !updateRoleMutation.isPending) {
+                        updateRoleMutation.mutate(pendingChange);
+                    }
+                }}
+                onClose={() => setPendingChange(undefined)}
+            />
         </Space>
     );
 }
-
-export const Component = () => AdminUsers();

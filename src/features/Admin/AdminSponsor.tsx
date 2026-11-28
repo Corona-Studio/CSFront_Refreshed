@@ -1,204 +1,229 @@
 "use client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { Copy as CopyIcon, Search as SearchIcon, User as UserIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
     Alert,
     Avatar,
-    Badge,
     Button,
     Card,
     Col,
     DataTable,
     type DataTableColumn,
     Form,
+    FormItem,
     type FormProps,
     Input,
     Row,
     Space,
     Tag,
     notify
-} from "../../components/marathon/index.tsx";
-import { FormItem } from "../../components/marathon/index.tsx";
-import { getStorageItemAsync } from "../../helpers/StorageHelper.ts";
+} from "@/components/marathon";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { useClipboardCopy } from "@/hooks/useClipboardCopy";
+import { useServerTableState } from "@/hooks/useServerTableState";
 import {
     type UserSponsorInfo,
     getSponsorUsersAsync,
     querySponsorInfoAsync,
     setUserAsSponsorAsync
-} from "../../requests/AdminRequests.ts";
-import { lxBackendUrl } from "../../requests/ApiConstants.ts";
-import { StoredAuthToken } from "../../requests/LxAuthRequests.ts";
-import Constants from "./../../helpers/Constants.ts";
+} from "@/requests/AdminRequests";
+import { ApiError, assertResponse, lxBackendUrl } from "@/requests/ApiConstants";
+import { queryKeys } from "@/requests/queryKeys";
 
 import styles from "./AdminSponsor.module.css";
 import tableStyles from "./AdminTable.module.css";
 
-interface FormData {
-    email?: string;
+function getTrimmedField(fields: Record<string, unknown>, key: string): string {
+    const value = fields[key];
+    return typeof value === "string" ? value.trim() : "";
 }
 
-async function getAdminTokenAsync() {
-    return (await getStorageItemAsync(StoredAuthToken)) ?? "";
+function formatRedeemTime(t: TFunction, value?: string | null): string {
+    return value ? new Date(value).toLocaleString() : t("manualSponsorGrant");
 }
 
-function AdminSponsor() {
-    const { t } = useTranslation();
-    const formatRedeemTime = (value?: string | null) =>
-        value ? new Date(value).toLocaleString() : t("manualSponsorGrant");
-    const queryClient = useQueryClient();
-    const [isQuerying, setIsQuerying] = useState(false);
-    const [isSetting, setIsSetting] = useState(false);
-    const [error, setError] = useState<string>();
-    const [userInfo, setUserInfo] = useState<UserSponsorInfo>();
-    const [searchInput, setSearchInput] = useState("");
-    const [search, setSearch] = useState("");
-    const [pagination, setPagination] = useState({ current: 1, pageSize: 20 });
+function SponsorUserCell({ user, t }: { user: UserSponsorInfo; t: TFunction }) {
+    return (
+        <div className={styles.tableUser}>
+            <Avatar image={`${lxBackendUrl}/Avatar/${encodeURIComponent(user.id)}`} size="40px" />
+            <div className={styles.userDetails}>
+                <strong>{user.userName || t("unnamedUser")}</strong>
+                <span>{user.email?.trim() || t("noEmail")}</span>
+                <code title={user.id}>{user.id}</code>
+            </div>
+        </div>
+    );
+}
 
-    useEffect(() => {
-        const timeout = window.setTimeout(() => {
-            setSearch(searchInput.trim());
-            setPagination((value) => ({ ...value, current: 1 }));
-        }, 350);
-        return () => window.clearTimeout(timeout);
-    }, [searchInput]);
-
-    const sponsorsQuery = useQuery({
-        queryKey: ["adminSponsors", search, pagination.current, pagination.pageSize],
-        queryFn: async () => {
-            const response = await getSponsorUsersAsync(
-                await getAdminTokenAsync(),
-                search,
-                pagination.current,
-                pagination.pageSize
-            );
-            if (!response || response.status !== 200 || !response.response)
-                throw new Error(t("sponsorListLoadFailedDescription"));
-            return response.response;
-        }
-    });
-
-    const onQuerySponsorSubmit: FormProps["onSubmit"] = (event) => {
-        if (event.validateResult !== true) return;
-        const formData = event.fields as FormData;
-
-        setError(undefined);
-        setUserInfo(undefined);
-        setIsQuerying(true);
-        getAdminTokenAsync()
-            .then((token) => querySponsorInfoAsync(token, formData.email!))
-            .then((response) => {
-                if (!response || !response.status) throw new Error(t("backendServerError"));
-                if (response.status === 404) throw new Error(t("userNotFound"));
-                if (!response.response) throw new Error(t("backendServerError"));
-                setUserInfo(response.response);
-            })
-            .catch((requestError) => setError((requestError as Error).message))
-            .finally(() => setIsQuerying(false));
-    };
-
-    const onSetSponsorSubmit: FormProps["onSubmit"] = (event) => {
-        if (event.validateResult !== true) return;
-        const formData = event.fields as FormData;
-
-        setIsSetting(true);
-        getAdminTokenAsync()
-            .then((token) => setUserAsSponsorAsync(token, formData.email!))
-            .then(async (response) => {
-                if (!response || !response.status) throw new Error(t("backendServerError"));
-                if (response.status === 400) throw new Error(t("userAlreadySponsor"));
-                if (response.status === 404) throw new Error(t("userNotFound"));
-                if (!response.response) throw new Error(t("backendServerError"));
-
-                await queryClient.invalidateQueries({ queryKey: ["adminSponsors"] });
-                await notify.success({
-                    title: t("setSponsorSucceeded"),
-                    content: t("setSponsorSucceededDescription"),
-                    placement: "top-right",
-                    duration: 3000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-            })
-            .catch(async (requestError) => {
-                await notify.error({
-                    title: t("setSponsorFailed"),
-                    content: (requestError as Error).message,
-                    placement: "top-right",
-                    duration: 3000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-            })
-            .finally(() => setIsSetting(false));
-    };
-
-    async function copyOrderNumberAsync(orderNumber: string) {
-        await navigator.clipboard.writeText(orderNumber);
-        await notify.success({
-            title: t("orderNumberCopied"),
-            content: orderNumber,
-            placement: "top-right",
-            duration: 1600,
-            offset: Constants.NotificationOffset,
-            attach: () => document
-        });
+function SponsorOrderNumberCell({
+    orderNumber,
+    t,
+    onCopy
+}: {
+    orderNumber?: string | null;
+    t: TFunction;
+    onCopy: (orderNumber: string) => void;
+}) {
+    if (!orderNumber) {
+        return <Tag>{t("manualSponsorGrant")}</Tag>;
     }
 
-    const columns = [
+    return (
+        <button
+            type="button"
+            className={styles.copyValue}
+            title={t("copyOrderNumber")}
+            onClick={() => onCopy(orderNumber)}>
+            <code>{orderNumber}</code>
+            <CopyIcon />
+        </button>
+    );
+}
+
+function SponsorRedeemTimeCell({ redeemTime, t }: { redeemTime?: string | null; t: TFunction }) {
+    return <span className={styles.redeemTime}>{formatRedeemTime(t, redeemTime)}</span>;
+}
+
+function createAdminSponsorColumns({
+    t,
+    onCopyOrderNumber
+}: {
+    t: TFunction;
+    onCopyOrderNumber: (orderNumber: string) => void;
+}): DataTableColumn<UserSponsorInfo>[] {
+    return [
         {
             colKey: "user",
             title: t("userAccount"),
             width: 360,
-            cell: ({ row }) => (
-                <div className={styles.tableUser}>
-                    <Avatar image={`${lxBackendUrl}/Avatar/${encodeURIComponent(row.id)}`} shape="round" size="40px" />
-                    <div className={styles.userDetails}>
-                        <strong>{row.userName || t("unnamedUser")}</strong>
-                        <span>{row.email?.trim() || t("noEmail")}</span>
-                        <code title={row.id}>{row.id}</code>
-                    </div>
-                </div>
-            )
+            cell: ({ row }) => <SponsorUserCell user={row} t={t} />
         },
         {
             colKey: "orderNumber",
             title: t("redeemOrderNumber"),
             width: 250,
-            cell: ({ row }) =>
-                row.orderNumber ? (
-                    <button
-                        type="button"
-                        className={styles.copyValue}
-                        title={t("copyOrderNumber")}
-                        onClick={() => void copyOrderNumberAsync(row.orderNumber!)}>
-                        <code>{row.orderNumber}</code>
-                        <CopyIcon />
-                    </button>
-                ) : (
-                    <Tag size="small" variant="light">
-                        {t("manualSponsorGrant")}
-                    </Tag>
-                )
+            cell: ({ row }) => <SponsorOrderNumberCell orderNumber={row.orderNumber} t={t} onCopy={onCopyOrderNumber} />
         },
         {
             colKey: "redeemTime",
             title: t("redeemTime"),
             width: 200,
-            cell: ({ row }) => <span className={styles.redeemTime}>{formatRedeemTime(row.redeemTime)}</span>
+            cell: ({ row }) => <SponsorRedeemTimeCell redeemTime={row.redeemTime} t={t} />
         }
-    ] satisfies DataTableColumn<UserSponsorInfo>[];
+    ];
+}
 
+export default function AdminSponsor() {
+    const { t } = useTranslation();
+    const queryClient = useQueryClient();
+    const table = useServerTableState({ initialPageSize: 20 });
+
+    const sponsorsQuery = useQuery({
+        queryKey: queryKeys.admin.sponsors.list(table.queryParams),
+        queryFn: async ({ signal }) => {
+            const response = await getSponsorUsersAsync(
+                await getAuthTokenAsync(),
+                table.queryParams.search,
+                table.queryParams.page,
+                table.queryParams.pageSize,
+                { signal }
+            );
+            return assertResponse(response, t("sponsorListLoadFailedDescription"));
+        }
+    });
+
+    const querySponsorMutation = useMutation({
+        mutationFn: async (email: string) => {
+            const response = await querySponsorInfoAsync(await getAuthTokenAsync(), email);
+            if (response.status === 404) {
+                throw new ApiError(t("userNotFound"), 404, response.response);
+            }
+            return assertResponse(response, t("backendServerError"));
+        }
+    });
+
+    const setSponsorMutation = useMutation({
+        mutationFn: async (email: string) => {
+            const response = await setUserAsSponsorAsync(await getAuthTokenAsync(), email);
+            if (response.status === 400) {
+                throw new ApiError(t("userAlreadySponsor"), 400, response.response);
+            }
+            if (response.status === 404) {
+                throw new ApiError(t("userNotFound"), 404, response.response);
+            }
+            return assertResponse(response, t("backendServerError"));
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.sponsors.all });
+            void notify.success({
+                title: t("setSponsorSucceeded"),
+                content: t("setSponsorSucceededDescription"),
+                duration: 3000
+            });
+        },
+        onError: (error) => {
+            void notify.error({
+                title: t("setSponsorFailed"),
+                content: error.message,
+                duration: 3000
+            });
+        }
+    });
+
+    const { copy: copyOrderNumber } = useClipboardCopy({
+        onSuccess: (orderNumber) => {
+            void notify.success({
+                title: t("orderNumberCopied"),
+                content: orderNumber,
+                duration: 1600
+            });
+        },
+        onError: () => {
+            void notify.error({
+                title: t("deviceCopyFailed"),
+                duration: 3000
+            });
+        }
+    });
+
+    const handleCopyOrderNumber = useCallback(
+        (orderNumber: string) => {
+            void copyOrderNumber(orderNumber);
+        },
+        [copyOrderNumber]
+    );
+
+    const onQuerySponsorSubmit: FormProps["onSubmit"] = (event) => {
+        if (event.validateResult !== true) return;
+        const email = getTrimmedField(event.fields, "email");
+        if (!email) return;
+        querySponsorMutation.reset();
+        querySponsorMutation.mutate(email);
+    };
+
+    const onSetSponsorSubmit: FormProps["onSubmit"] = (event) => {
+        if (event.validateResult !== true) return;
+        const email = getTrimmedField(event.fields, "email");
+        if (!email) return;
+        setSponsorMutation.mutate(email);
+    };
+
+    const columns = useMemo(
+        () => createAdminSponsorColumns({ t, onCopyOrderNumber: handleCopyOrderNumber }),
+        [handleCopyOrderNumber, t]
+    );
+
+    const userInfo = querySponsorMutation.data;
     const totalCount = sponsorsQuery.data?.totalCount ?? 0;
 
     return (
-        <Space direction="vertical" size="large" className={styles.page}>
-            <Row gutter={[16, 16]} className={styles.formGrid}>
-                <Col span={12} sm={12} md={6}>
+        <Space direction="vertical" size="large" className={tableStyles.page}>
+            <Row className={styles.formGrid}>
+                <Col span={12} md={6}>
                     <Card
                         className={styles.formCard}
                         title={t("querySponsorInfo")}
@@ -207,25 +232,25 @@ function AdminSponsor() {
                             <FormItem
                                 name="email"
                                 rules={[
-                                    { required: true, message: t("userNameOrEmail"), type: "error" },
+                                    { required: true, message: t("userNameOrEmail") },
                                     { whitespace: true, message: t("userNameOrEmail") }
                                 ]}>
                                 <Input
-                                    disabled={isQuerying}
+                                    disabled={querySponsorMutation.isPending}
                                     clearable
                                     prefixIcon={<UserIcon />}
                                     placeholder={t("userNameOrEmail")}
                                 />
                             </FormItem>
                             <div className={styles.formActions}>
-                                <Button loading={isQuerying} theme="primary" type="submit">
+                                <Button loading={querySponsorMutation.isPending} theme="primary" type="submit">
                                     {t("query")}
                                 </Button>
                             </div>
                         </Form>
                     </Card>
                 </Col>
-                <Col span={12} sm={12} md={6}>
+                <Col span={12} md={6}>
                     <Card
                         className={styles.formCard}
                         title={t("setUserAsSponsor")}
@@ -234,13 +259,18 @@ function AdminSponsor() {
                             <FormItem
                                 name="email"
                                 rules={[
-                                    { required: true, message: t("userNameOrEmail"), type: "error" },
+                                    { required: true, message: t("userNameOrEmail") },
                                     { whitespace: true, message: t("userNameOrEmail") }
                                 ]}>
-                                <Input clearable prefixIcon={<UserIcon />} placeholder={t("userNameOrEmail")} />
+                                <Input
+                                    disabled={setSponsorMutation.isPending}
+                                    clearable
+                                    prefixIcon={<UserIcon />}
+                                    placeholder={t("userNameOrEmail")}
+                                />
                             </FormItem>
                             <div className={styles.formActions}>
-                                <Button loading={isSetting} theme="danger" type="submit">
+                                <Button loading={setSponsorMutation.isPending} theme="danger" type="submit">
                                     {t("submit")}
                                 </Button>
                             </div>
@@ -249,16 +279,12 @@ function AdminSponsor() {
                 </Col>
             </Row>
 
-            {error && <Alert theme="error" message={error} />}
+            {querySponsorMutation.error && <Alert theme="error" message={querySponsorMutation.error.message} />}
 
             {userInfo && (
                 <Card className={styles.resultCard} title={t("queriedSponsorInfo")}>
                     <div className={styles.userResult}>
-                        <Avatar
-                            image={`${lxBackendUrl}/Avatar/${encodeURIComponent(userInfo.id)}`}
-                            shape="round"
-                            size="56px"
-                        />
+                        <Avatar image={`${lxBackendUrl}/Avatar/${encodeURIComponent(userInfo.id)}`} size="56px" />
                         <div className={styles.userDetails}>
                             <strong>{userInfo.userName}</strong>
                             <span>{userInfo.email?.trim() || t("noEmail")}</span>
@@ -273,17 +299,14 @@ function AdminSponsor() {
                                 <span>{t("redeemTime")}</span>
                                 <strong>
                                     {userInfo.redeemTime
-                                        ? formatRedeemTime(userInfo.redeemTime)
+                                        ? formatRedeemTime(t, userInfo.redeemTime)
                                         : t(userInfo.isPaid ? "manualSponsorGrant" : "noRedeemRecord")}
                                 </strong>
                             </div>
                         </div>
-                        <Badge
-                            count={t(userInfo.isPaid ? "isPaid" : "notPay")}
-                            shape="circle"
-                            size="medium"
-                            color={userInfo.isPaid ? "green" : "yellow"}
-                        />
+                        <Tag theme={userInfo.isPaid ? "success" : "warning"}>
+                            {t(userInfo.isPaid ? "isPaid" : "notPay")}
+                        </Tag>
                     </div>
                 </Card>
             )}
@@ -292,48 +315,44 @@ function AdminSponsor() {
                 <Alert
                     theme="error"
                     title={t("sponsorListLoadFailed")}
-                    message={(sponsorsQuery.error as Error).message}
+                    message={sponsorsQuery.error.message}
                     operation={<Button onClick={() => void sponsorsQuery.refetch()}>{t("retry")}</Button>}
                 />
             )}
 
-            <Card className={styles.sponsorsCard}>
-                <div className={styles.toolbar}>
-                    <div className={styles.listTitle}>
+            <Card className={tableStyles.tableCard}>
+                <div className={`${tableStyles.toolbar} ${tableStyles.cardToolbar}`}>
+                    <div className={tableStyles.listTitle}>
                         <h3>{t("sponsoredUsers")}</h3>
                         <span>{t("sponsorCount", { count: totalCount.toLocaleString() })}</span>
                     </div>
                     <Input
-                        className={styles.searchInput}
-                        value={searchInput}
+                        className={tableStyles.searchInput}
+                        value={table.searchInput}
                         clearable
                         prefixIcon={<SearchIcon />}
                         placeholder={t("searchSponsors")}
-                        onChange={(value) => setSearchInput(String(value))}
+                        onChange={table.setSearchInput}
                     />
                 </div>
                 <DataTable<UserSponsorInfo>
                     className={`${styles.sponsorsTable} ${tableStyles.table}`}
                     rowKey="id"
-                    hover
                     loading={sponsorsQuery.isLoading || sponsorsQuery.isFetching}
                     data={sponsorsQuery.data?.items ?? []}
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noSponsors")}
                     pagination={{
-                        current: pagination.current,
-                        pageSize: pagination.pageSize,
+                        current: table.pagination.current,
+                        pageSize: table.pagination.pageSize,
                         total: totalCount,
                         pageSizeOptions: [10, 20, 50, 100],
                         showPageSize: true,
-                        showJumper: true,
-                        onChange: ({ current, pageSize }) => setPagination({ current, pageSize })
+                        onChange: table.onPageChange
                     }}
                 />
             </Card>
         </Space>
     );
 }
-
-export const Component = () => AdminSponsor();

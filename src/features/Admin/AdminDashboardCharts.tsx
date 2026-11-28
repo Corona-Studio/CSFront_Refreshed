@@ -6,15 +6,65 @@ import { Bar, LinePath, Pie } from "@visx/shape";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Card } from "../../components/marathon/index.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip.tsx";
-import type { AdminDashboardOverview, DashboardDistribution, DashboardLoginDay } from "../../requests/AdminRequests.ts";
+import { Card } from "@/components/marathon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { AdminDashboardOverview, DashboardDistribution, DashboardLoginDay } from "@/requests/AdminRequests";
 
 import styles from "./AdminHome.module.css";
 
 const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 const accountColors = [colors[0], colors[2]];
 const labelColor = "var(--muted-foreground)";
+
+const pendingContributionLabelKeys: Record<string, string> = {
+    translations: "dashboardTranslations",
+    links: "dashboardLinks",
+    tags: "dashboardTags"
+};
+
+interface ChartDataColumn<T> {
+    key: string;
+    header: string;
+    render: (row: T) => string | number;
+}
+
+function ChartDataDetails<T>({
+    summary,
+    columns,
+    rows,
+    getRowKey
+}: {
+    summary: string;
+    columns: readonly ChartDataColumn<T>[];
+    rows: readonly T[];
+    getRowKey: (row: T) => string;
+}) {
+    return (
+        <details className={styles.chartDetails}>
+            <summary>{summary}</summary>
+            <div className={styles.tableScroll}>
+                <table>
+                    <thead>
+                        <tr>
+                            {columns.map((column) => (
+                                <th key={column.key}>{column.header}</th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((row) => (
+                            <tr key={getRowKey(row)}>
+                                {columns.map((column) => (
+                                    <td key={column.key}>{column.render(row)}</td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    );
+}
 
 function ChartTooltip({ children, content }: { children: ReactElement; content: string }) {
     return (
@@ -187,15 +237,7 @@ export default function AdminDashboardCharts({ data }: { data: AdminDashboardOve
     }));
     const pending = data.pendingContributions.map((d) => ({
         ...d,
-        key: t(
-            (
-                { translations: "dashboardTranslations", links: "dashboardLinks", tags: "dashboardTags" } as Record<
-                    string,
-                    string
-                >
-            )[d.key] ?? d.key,
-            { defaultValue: d.key }
-        )
+        key: t(pendingContributionLabelKeys[d.key] ?? d.key, { defaultValue: d.key })
     }));
     const runtimes = data.buildRuntimes.map((d) => ({ ...d, key: d.key || t("dashboardUnknown") }));
     const metrics = Object.fromEntries(data.metrics.map((d) => [d.key, d.count]));
@@ -213,9 +255,56 @@ export default function AdminDashboardCharts({ data }: { data: AdminDashboardOve
     const total = accounts.reduce((sum, d) => sum + d.count, 0);
     const attempts = data.loginTrend.reduce((sum, d) => sum + d.succeeded + d.failed, 0);
     const succeeded = data.loginTrend.reduce((sum, d) => sum + d.succeeded, 0);
+
+    const loginTrendColumns: readonly ChartDataColumn<DashboardLoginDay>[] = [
+        { key: "date", header: t("dashboardDate"), render: (row) => row.date },
+        { key: "succeeded", header: t("dashboardSucceeded"), render: (row) => row.succeeded },
+        { key: "failed", header: t("dashboardFailed"), render: (row) => row.failed }
+    ];
+
+    const distributionCharts = [
+        { title: t("dashboardBuilds"), note: t("dashboardBuildNote"), values: runtimes },
+        { title: t("dashboardPending"), note: t("dashboardPendingNote"), values: pending },
+        { title: t("dashboardVerification"), note: t("dashboardAllTime"), values: verification },
+        { title: t("dashboardPublication"), note: t("dashboardBuildNote"), values: publication }
+    ];
+
+    const secondaryTimelines = [
+        ...(data.loginHours
+            ? [
+                  {
+                      title: t("dashboardLoginHours"),
+                      note: t("dashboardLoginHoursNote"),
+                      hourly: true,
+                      single: false,
+                      values: data.loginHours.map((d) => ({
+                          date: `${String(d.hour).padStart(2, "0")}:00`,
+                          succeeded: d.succeeded,
+                          failed: d.failed
+                      }))
+                  }
+              ]
+            : []),
+        ...(data.acceptedContributionTrend
+            ? [
+                  {
+                      title: t("dashboardContributionTrend"),
+                      note: t("dashboardContributionTrendNote"),
+                      hourly: false,
+                      single: true,
+                      values: data.acceptedContributionTrend.map((d) => ({
+                          date: d.date,
+                          succeeded: d.count,
+                          failed: 0
+                      }))
+                  }
+              ]
+            : [])
+    ];
+
     return (
         <div className={styles.chartsGrid}>
-            <Card bordered={false} title={t("dashboardLoginTrend")} subtitle={t("dashboardLoginNote")}>
+            <Card title={t("dashboardLoginTrend")} subtitle={t("dashboardLoginNote")}>
                 <div className={styles.rate}>
                     {t("dashboardSuccessRate")}:{" "}
                     <strong>{attempts ? `${((succeeded / attempts) * 100).toFixed(1)}%` : "—"}</strong>
@@ -225,31 +314,14 @@ export default function AdminDashboardCharts({ data }: { data: AdminDashboardOve
                         {({ width }) => width > 0 && <LoginTrend data={data.loginTrend} width={width} />}
                     </ParentSize>
                 </div>
-                <details className={styles.chartDetails}>
-                    <summary>{t("dashboardViewData")}</summary>
-                    <div className={styles.tableScroll}>
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>{t("dashboardDate")}</th>
-                                    <th>{t("dashboardSucceeded")}</th>
-                                    <th>{t("dashboardFailed")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {data.loginTrend.map((d) => (
-                                    <tr key={d.date}>
-                                        <td>{d.date}</td>
-                                        <td>{d.succeeded}</td>
-                                        <td>{d.failed}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </details>
+                <ChartDataDetails
+                    summary={t("dashboardViewData")}
+                    columns={loginTrendColumns}
+                    rows={data.loginTrend}
+                    getRowKey={(row) => row.date}
+                />
             </Card>
-            <Card bordered={false} title={t("dashboardAccounts")} subtitle={t("dashboardAllTime")}>
+            <Card title={t("dashboardAccounts")} subtitle={t("dashboardAllTime")}>
                 {total ? (
                     <div className={styles.donutWrap}>
                         <svg viewBox="0 0 220 220" role="img" aria-label={t("dashboardAccounts")}>
@@ -299,13 +371,8 @@ export default function AdminDashboardCharts({ data }: { data: AdminDashboardOve
                     ))}
                 </div>
             </Card>
-            {[
-                { title: t("dashboardBuilds"), note: t("dashboardBuildNote"), values: runtimes },
-                { title: t("dashboardPending"), note: t("dashboardPendingNote"), values: pending },
-                { title: t("dashboardVerification"), note: t("dashboardAllTime"), values: verification },
-                { title: t("dashboardPublication"), note: t("dashboardBuildNote"), values: publication }
-            ].map((chart) => (
-                <Card key={chart.title} bordered={false} title={chart.title} subtitle={chart.note}>
+            {distributionCharts.map((chart) => (
+                <Card key={chart.title} title={chart.title} subtitle={chart.note}>
                     <div style={{ height: Math.max(150, chart.values.length * 38 + 20) }}>
                         <ParentSize>
                             {({ width }) =>
@@ -313,104 +380,66 @@ export default function AdminDashboardCharts({ data }: { data: AdminDashboardOve
                             }
                         </ParentSize>
                     </div>
-                    <details className={styles.chartDetails}>
-                        <summary>{t("dashboardViewData")}</summary>
-                        <div className={styles.tableScroll}>
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>{chart.title}</th>
-                                        <th>{t("dashboardCount")}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {chart.values.map((d) => (
-                                        <tr key={d.key}>
-                                            <td>{d.key}</td>
-                                            <td>{d.count}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </details>
+                    <ChartDataDetails
+                        summary={t("dashboardViewData")}
+                        columns={[
+                            { key: "label", header: chart.title, render: (row) => row.key },
+                            { key: "count", header: t("dashboardCount"), render: (row) => row.count }
+                        ]}
+                        rows={chart.values}
+                        getRowKey={(row) => row.key}
+                    />
                 </Card>
             ))}
-            {[
-                ...(data.loginHours
-                    ? [
-                          {
-                              title: t("dashboardLoginHours"),
-                              note: t("dashboardLoginHoursNote"),
-                              hourly: true,
-                              single: false,
-                              values: data.loginHours.map((d) => ({
-                                  date: `${String(d.hour).padStart(2, "0")}:00`,
-                                  succeeded: d.succeeded,
-                                  failed: d.failed
-                              }))
-                          }
-                      ]
-                    : []),
-                ...(data.acceptedContributionTrend
-                    ? [
-                          {
-                              title: t("dashboardContributionTrend"),
-                              note: t("dashboardContributionTrendNote"),
-                              hourly: false,
-                              single: true,
-                              values: data.acceptedContributionTrend.map((d) => ({
-                                  date: d.date,
-                                  succeeded: d.count,
-                                  failed: 0
-                              }))
-                          }
-                      ]
-                    : [])
-            ].map((chart) => (
-                <Card key={chart.title} bordered={false} title={chart.title} subtitle={chart.note}>
-                    <div className={styles.trendCanvas}>
-                        <ParentSize>
-                            {({ width }) =>
-                                width > 0 && (
-                                    <LoginTrend
-                                        data={chart.values}
-                                        width={width}
-                                        title={chart.title}
-                                        single={chart.single}
-                                        hourly={chart.hourly}
-                                    />
-                                )
-                            }
-                        </ParentSize>
-                    </div>
-                    <details className={styles.chartDetails}>
-                        <summary>{t("dashboardViewData")}</summary>
-                        <div className={styles.tableScroll}>
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>{t(chart.hourly ? "dashboardHour" : "dashboardDate")}</th>
-                                        <th>
-                                            {t(chart.single ? "dashboardAcceptedContributions" : "dashboardSucceeded")}
-                                        </th>
-                                        {!chart.single && <th>{t("dashboardFailed")}</th>}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {chart.values.map((d) => (
-                                        <tr key={d.date}>
-                                            <td>{d.date}</td>
-                                            <td>{d.succeeded}</td>
-                                            {!chart.single && <td>{d.failed}</td>}
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+            {secondaryTimelines.map((chart) => {
+                const columns: ChartDataColumn<DashboardLoginDay>[] = [
+                    {
+                        key: "date",
+                        header: t(chart.hourly ? "dashboardHour" : "dashboardDate"),
+                        render: (row) => row.date
+                    },
+                    {
+                        key: "succeeded",
+                        header: t(chart.single ? "dashboardAcceptedContributions" : "dashboardSucceeded"),
+                        render: (row) => row.succeeded
+                    },
+                    ...(!chart.single
+                        ? [
+                              {
+                                  key: "failed",
+                                  header: t("dashboardFailed"),
+                                  render: (row: DashboardLoginDay) => row.failed
+                              }
+                          ]
+                        : [])
+                ];
+
+                return (
+                    <Card key={chart.title} title={chart.title} subtitle={chart.note}>
+                        <div className={styles.trendCanvas}>
+                            <ParentSize>
+                                {({ width }) =>
+                                    width > 0 && (
+                                        <LoginTrend
+                                            data={chart.values}
+                                            width={width}
+                                            title={chart.title}
+                                            single={chart.single}
+                                            hourly={chart.hourly}
+                                        />
+                                    )
+                                }
+                            </ParentSize>
                         </div>
-                    </details>
-                </Card>
-            ))}
+                        <ChartDataDetails
+                            summary={t("dashboardViewData")}
+                            columns={columns}
+                            rows={chart.values}
+                            getRowKey={(row) => row.date}
+                        />
+                    </Card>
+                );
+            })}
         </div>
     );
 }

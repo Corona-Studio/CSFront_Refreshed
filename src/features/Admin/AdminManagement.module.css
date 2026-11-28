@@ -1,47 +1,5 @@
-.page {
-    padding-bottom: 24px;
-    width: 100%;
-}
-
-.toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 20px;
-}
-
-.toolbar h2,
-.toolbar p {
-    margin: 0;
-}
-
-.toolbar h2 {
-    color: var(--foreground);
-    font-weight: 600;
-    font-size: 18px;
-    line-height: 26px;
-}
-
-.toolbar p {
-    margin-top: 4px;
-    font-size: 13px;
-}
-
-.toolbar p,
-.muted {
-    color: var(--muted-foreground);
-}
-
-.toolbarActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.searchInput {
-    width: min(320px, 100%);
+.notificationsSearch {
+    --admin-search-width: min(320px, 100%);
 }
 
 .managementTable {
@@ -122,16 +80,11 @@
         min-width: 680px;
     }
 
-    .managementTable :global([data-slot="pagination"]) {
-        overflow-x: auto;
-    }
-
-    .searchInput,
-    .toolbarActions {
+    .notificationsActions {
         width: 100%;
     }
 
-    .toolbarActions > :first-child {
+    .notificationsActions > :first-child {
         flex: 1;
     }
 }
