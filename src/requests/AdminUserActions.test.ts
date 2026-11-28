@@ -4,8 +4,8 @@ import {
     resetAdminUserAvatarAsync,
     setAdminUserLoginBanAsync,
     transferAdminUserRedemptionsAsync
-} from "./AdminRequests.ts";
-import { csBackend, isSuccessfulResponse } from "./ApiConstants.ts";
+} from "@/requests/AdminRequests";
+import { csBackend, isSuccessfulResponse } from "@/requests/ApiConstants";
 
 const originalAdapter = csBackend.defaults.adapter;
 afterEach(() => {

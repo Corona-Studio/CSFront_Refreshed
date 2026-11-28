@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toPlainText } from "./utils";
+import { toPlainText } from "@/lib/utils";
 
 describe("plain text for generic form and table values", () => {
     it.each([

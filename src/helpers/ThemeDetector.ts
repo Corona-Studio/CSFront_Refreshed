@@ -24,12 +24,14 @@ export function getTheme(): Theme {
 }
 
 export function applyTheme(theme: Theme): void {
+    if (typeof document === "undefined") return;
     if (theme === "dark") document.documentElement.setAttribute("theme-mode", "dark");
     else document.documentElement.removeAttribute("theme-mode");
     document.documentElement.style.colorScheme = theme;
 }
 
 export function setTheme(theme: ThemePreference): void {
+    if (typeof window === "undefined" || typeof localStorage === "undefined") return;
     localStorage.setItem(THEME_STORAGE_KEY, theme);
     applyTheme(getTheme());
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));

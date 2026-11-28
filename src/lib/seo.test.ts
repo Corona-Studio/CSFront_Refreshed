@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
-import robots from "../app/robots";
-import sitemap from "../app/sitemap";
-import { proxy } from "../proxy";
-import { pageMarkdown, pageMetadata, prefersMarkdown, publicPages, SITE_URL } from "./seo";
+import robots from "@/app/robots";
+import sitemap from "@/app/sitemap";
+import { SITE_URL, pageMarkdown, pageMetadata, prefersMarkdown, publicPages } from "@/lib/seo";
+import { proxy } from "@/proxy";
 
 describe("Markdown content negotiation", () => {
     it.each([

@@ -77,7 +77,8 @@ export const publicPages = [
 export type PublicPage = (typeof publicPages)[number];
 
 export function pageMetadata(path: PublicPage["path"]): Metadata {
-    const page = publicPages.find((page) => page.path === path)!;
+    const page = publicPages.find((entry) => entry.path === path);
+    if (!page) throw new Error(`Unknown public page: ${path}`);
     return {
         title: { absolute: `${page.title} · Corona Studio` },
         description: page.description,

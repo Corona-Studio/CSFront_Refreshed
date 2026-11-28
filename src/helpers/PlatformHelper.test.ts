@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { detectPlatform, detectPlatformAsync } from "./PlatformHelper.ts";
+import { detectPlatform, detectPlatformAsync } from "@/helpers/PlatformHelper";
 
 const macUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
 

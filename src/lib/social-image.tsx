@@ -1,4 +1,4 @@
-import type { PublicPage } from "./seo";
+import type { PublicPage } from "@/lib/seo";
 
 export function socialImage(page: PublicPage) {
     const titles = {

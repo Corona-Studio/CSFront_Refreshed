@@ -1,4 +1,7 @@
-const buildMap: Map<string, string> = new Map<string, string>([
+import { lxBackendUrl } from "@/requests/ApiConstants";
+import type { LauncherRawBuildModel } from "@/requests/LxBuildRequests";
+
+const buildMap = new Map<string, string>([
     ["-windows-win-x64", "Windows X64"],
     ["-windows-win-arm64", "Windows Arm64"],
     ["-osx-osx-x64", "macOS Intel"],
@@ -9,5 +12,14 @@ const buildMap: Map<string, string> = new Map<string, string>([
 
 export function getBuildName(framework: string, runtime: string, dotNetVersion: string): string {
     const key = `${framework}-${runtime}`;
-    return buildMap.get(key.replace(dotNetVersion, "")) || "Unknown Build";
+    return buildMap.get(key.replace(dotNetVersion, "")) ?? "Unknown Build";
+}
+
+export function getBuildDownloadUrl(
+    build: Pick<LauncherRawBuildModel, "id" | "framework" | "runtime">,
+    baseUrl: string = lxBackendUrl
+): string {
+    const id = encodeURIComponent(build.id);
+    const filename = `${encodeURIComponent(build.framework)}.${encodeURIComponent(build.runtime)}.zip`;
+    return `${baseUrl}/Build/get/${id}/${filename}`;
 }

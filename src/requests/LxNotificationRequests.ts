@@ -1,4 +1,4 @@
-import { getAsync, isSuccessfulResponse } from "./ApiConstants.ts";
+import { ApiError, type RequestOptions, getAsync, isSuccessfulResponse } from "@/requests/ApiConstants";
 
 export interface LauncherNotification {
     id: string;
@@ -8,10 +8,13 @@ export interface LauncherNotification {
     publishDate: string;
 }
 
-export async function getLauncherNotificationsAsync(): Promise<LauncherNotification[]> {
-    const response = await getAsync<LauncherNotification[]>("/Notification", { params: { limit: 20 } });
+export async function getLauncherNotificationsAsync(options?: RequestOptions): Promise<LauncherNotification[]> {
+    const response = await getAsync<LauncherNotification[]>("/Notification", {
+        params: { limit: 20 },
+        ...(options?.signal ? { signal: options.signal } : {})
+    });
     if (!isSuccessfulResponse(response) || !Array.isArray(response.response)) {
-        throw new Error("Failed to load launcher notifications");
+        throw new ApiError("Failed to load launcher notifications", response.status, response.response);
     }
 
     return response.response.filter((notification) => !notification.author.endsWith("_CONNECTX_ADM"));

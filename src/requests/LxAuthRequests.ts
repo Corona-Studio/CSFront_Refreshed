@@ -1,28 +1,30 @@
-import type IResponse from "../interfaces/IResponse.ts";
-import { postAsync } from "./ApiConstants.ts";
+import type IResponse from "@/interfaces/IResponse";
+import { type RequestOptions, postAsync } from "@/requests/ApiConstants";
 
-export const StoredAuthEmail = "AUTH_EMAIL";
-export const StoredAccountEmail = "ACCOUNT_EMAIL";
-export const StoredAuthPassword = "AUTH_PASSWORD";
-export const StoredAuthToken = "AUTH_TOKEN";
-export const StoredAuthExpired = "AUTH_EXPIRED";
-export const StoredAuthUserName = "AUTH_USERNAME";
-export const StoredAuthUserId = "AUTH_USERID";
-export const StoredRegistrationVerification = "REGISTER_VERIFICATION";
-export const StoredPasswordResetEmail = "PASSWORD_RESET_EMAIL";
+export {
+    StoredAccountEmail,
+    StoredAuthEmail,
+    StoredAuthExpired,
+    StoredAuthPassword,
+    StoredAuthToken,
+    StoredAuthUserId,
+    StoredAuthUserName,
+    StoredPasswordResetEmail,
+    StoredRegistrationVerification
+} from "@/helpers/StorageHelper";
 
-interface LoginRequest {
+export interface LoginRequest {
     email: string;
     password: string;
 }
 
-interface RegisterRequest {
+export interface RegisterRequest {
     username: string;
     password: string;
     turnstileToken: string;
 }
 
-interface PasswordResetConfirmRequest {
+export interface PasswordResetConfirmRequest {
     email: string;
     code: string;
     newPassword: string;
@@ -43,7 +45,7 @@ export interface RawLoginResponse {
     qqGroups?: string[];
 }
 
-interface IdentityError {
+export interface IdentityError {
     code?: string;
     describe?: string;
 }
@@ -60,26 +62,32 @@ export interface RegistrationVerificationInfo {
     qqGroups: string[];
 }
 
-export async function loginAsync(req: LoginRequest): Promise<IResponse<RawLoginResponse> | undefined> {
-    const endPoint = "/User/login";
-
-    return await postAsync(endPoint, req);
+function withSignal(options?: RequestOptions) {
+    return options?.signal ? { signal: options.signal } : undefined;
 }
 
-export async function startVerificationAsync(req: LoginRequest): Promise<IResponse<RegistrationVerificationInfo>> {
-    return await postAsync("/User/verification/start", req);
+export function loginAsync(req: LoginRequest, options?: RequestOptions): Promise<IResponse<RawLoginResponse>> {
+    return postAsync<RawLoginResponse>("/User/login", req, withSignal(options));
 }
 
-export async function registerAsync(req: RegisterRequest): Promise<IResponse<RegisterResponse> | undefined> {
-    const endPoint = "/User/register";
-
-    return await postAsync(endPoint, req);
+export function startVerificationAsync(
+    req: LoginRequest,
+    options?: RequestOptions
+): Promise<IResponse<RegistrationVerificationInfo>> {
+    return postAsync<RegistrationVerificationInfo>("/User/verification/start", req, withSignal(options));
 }
 
-export async function requestPasswordResetAsync(email: string): Promise<IResponse<unknown>> {
-    return await postAsync("/User/password/reset/request", { email });
+export function registerAsync(req: RegisterRequest, options?: RequestOptions): Promise<IResponse<RegisterResponse>> {
+    return postAsync<RegisterResponse>("/User/register", req, withSignal(options));
 }
 
-export async function confirmPasswordResetAsync(req: PasswordResetConfirmRequest): Promise<IResponse<unknown>> {
-    return await postAsync("/User/password/reset/confirm", req);
+export function requestPasswordResetAsync(email: string, options?: RequestOptions): Promise<IResponse<unknown>> {
+    return postAsync<unknown>("/User/password/reset/request", { email }, withSignal(options));
+}
+
+export function confirmPasswordResetAsync(
+    req: PasswordResetConfirmRequest,
+    options?: RequestOptions
+): Promise<IResponse<unknown>> {
+    return postAsync<unknown>("/User/password/reset/confirm", req, withSignal(options));
 }

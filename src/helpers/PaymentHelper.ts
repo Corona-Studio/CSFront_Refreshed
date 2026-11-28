@@ -1,19 +1,15 @@
 import { t } from "i18next";
 
-import { StoredAuthToken } from "../requests/LxAuthRequests.ts";
-import { checkUserIsPaidAsync } from "../requests/LxUserRequests.ts";
-import { getStorageItemAsync } from "./StorageHelper.ts";
+import { getAuthTokenAsync } from "@/helpers/StorageHelper";
+import { type RequestOptions, isSuccessfulResponse } from "@/requests/ApiConstants";
+import { checkUserIsPaidAsync } from "@/requests/LxUserRequests";
 
-async function checkPaidAsync() {
-    const authToken = await getStorageItemAsync(StoredAuthToken);
-    return await checkUserIsPaidAsync(authToken ?? "");
-}
+export async function checkIsPaidImpl(options?: RequestOptions): Promise<boolean> {
+    const authToken = await getAuthTokenAsync();
+    const response = await checkUserIsPaidAsync(authToken, options);
+    if (!response || !response.status) throw new Error(t("backendServerError"));
+    if (response.status === 404) throw new Error(t("failedToGetIsPaidDescription"));
+    if (!isSuccessfulResponse(response) || response.response === undefined) throw new Error(t("backendServerError"));
 
-export async function checkIsPaidImpl(): Promise<boolean> {
-    const r = await checkPaidAsync();
-    if (!r || !r.status) throw new Error(t("backendServerError"));
-    if (r.status === 404) throw new Error(t("failedToGetIsPaidDescription"));
-    if (r.response === undefined) throw new Error(t("backendServerError"));
-
-    return r.response!;
+    return response.response;
 }
