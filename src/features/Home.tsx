@@ -66,7 +66,7 @@ export default function Home() {
                     <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                         {[1, 7, 12, 20].map((index) => (
                             <ScrollReveal asChild key={index} index={index % 4} zoom>
-                                <div key={index} className="relative border border-border">
+                                <div className="relative border border-border">
                                     <Image
                                         src={`/assets/landscapes/${index}.webp`}
                                         alt={`Minecraft 社区世界 ${index}`}
@@ -93,7 +93,6 @@ export default function Home() {
                         {projects.map(({ name, description, href, Icon }, index) => (
                             <ScrollReveal asChild key={name} index={index % 3}>
                                 <Link
-                                    key={name}
                                     href={href}
                                     target={href.startsWith("https") ? "_blank" : undefined}
                                     rel={href.startsWith("https") ? "noopener noreferrer" : undefined}

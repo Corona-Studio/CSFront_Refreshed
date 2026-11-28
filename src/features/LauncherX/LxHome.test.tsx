@@ -1,9 +1,9 @@
+/** @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-// @vitest-environment jsdom
 import i18n from "@/i18n";
 
 import LxHome from "./LxHome";

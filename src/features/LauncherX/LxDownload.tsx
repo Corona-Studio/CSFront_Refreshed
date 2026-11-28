@@ -5,14 +5,12 @@ import Image from "next/image";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Dropdown, Loading } from "../../components/marathon/index.tsx";
-import type { DropdownOption } from "../../components/marathon/index.tsx";
-import { getBuildName } from "../../helpers/BuildHelper.ts";
-import { detectPlatform, detectPlatformAsync, saveDetectedPlatform } from "../../helpers/PlatformHelper.ts";
-import { useNavigate } from "../../lib/navigation.ts";
-import { lxBackendUrl } from "../../requests/ApiConstants.ts";
-import type { LauncherRawBuildModel } from "../../requests/LxBuildRequests.ts";
-import { getAllStableBuildsAsync } from "../../requests/LxBuildRequests.ts";
+import { Button, Dropdown, type DropdownOption, Loading } from "@/components/marathon";
+import { getBuildDownloadUrl, getBuildName } from "@/helpers/BuildHelper";
+import { detectPlatform, detectPlatformAsync, saveDetectedPlatform } from "@/helpers/PlatformHelper";
+import { useNavigate } from "@/lib/navigation";
+import { getAllStableBuildsAsync } from "@/requests/LxBuildRequests";
+import { queryKeys } from "@/requests/queryKeys";
 
 const latestToken = "net10.0";
 
@@ -21,20 +19,21 @@ interface RecommendedBuild {
     url: string;
 }
 
-function LxDownload() {
+export default function LxDownload() {
     const { t } = useTranslation();
-    const navigate = useNavigate(); // Added hook usage
+    const navigate = useNavigate();
+
     const buildsQuery = useQuery({
-        queryKey: ["launcherBuilds", latestToken],
-        queryFn: async () => {
-            const builds = await getAllStableBuildsAsync();
+        queryKey: queryKeys.builds.stable(latestToken),
+        queryFn: async ({ signal }) => {
+            const builds = await getAllStableBuildsAsync({ signal });
             if (!builds) throw new Error("Unable to load launcher builds");
             return builds;
         }
     });
 
     const platformQuery = useQuery({
-        queryKey: ["detectedPlatform"],
+        queryKey: queryKeys.builds.detectedPlatform(),
         queryFn: detectPlatformAsync,
         enabled: typeof window !== "undefined",
         staleTime: Infinity
@@ -42,19 +41,19 @@ function LxDownload() {
 
     const { downloadOptions, recommendedBuild, updatedAt } = useMemo(() => {
         const options: DropdownOption[] = [];
-        const buildsArray: { key: string; build: LauncherRawBuildModel; date: string }[] = [];
+        const buildsArray: { key: string; url: string; date: string }[] = [];
 
         for (const build of buildsQuery.data ?? []) {
             if (!build.framework.startsWith(latestToken)) continue;
 
-            const url = `${lxBackendUrl}/Build/get/${build.id}/${build.framework}.${build.runtime}.zip`;
+            const url = getBuildDownloadUrl(build);
             const buildName = getBuildName(build.framework, build.runtime, latestToken);
 
             options.push({
                 content: buildName,
                 value: url
             });
-            buildsArray.push({ key: buildName, build, date: build.releaseDate });
+            buildsArray.push({ key: buildName, url, date: build.releaseDate });
         }
 
         const platform = platformQuery.data ?? { os: "Unknown", arch: "Unknown" };
@@ -65,11 +64,9 @@ function LxDownload() {
         const targetKeyExact = `${os} ${arch}`;
         const targetKeyFallback = arch === "Unknown" ? null : os === "macOS" ? `${os} Intel` : `${os} X64`;
 
-        for (const { key, build } of buildsArray) {
-            const url = `${lxBackendUrl}/Build/get/${build.id}/${build.framework}.${build.runtime}.zip`;
-
+        for (const { key, url } of buildsArray) {
             if (key === targetKeyExact) {
-                bestMatch = { name: key, url: url };
+                bestMatch = { name: key, url };
                 break;
             }
             if (key === targetKeyFallback) fallbackMatch = { name: key, url };
@@ -82,19 +79,20 @@ function LxDownload() {
         };
     }, [buildsQuery.data, platformQuery.data]);
 
-    function onMenuItemClicked(dropdownItem: DropdownOption) {
-        if (!dropdownItem.value) return;
-        const value = dropdownItem.value as string;
+    function startDownload(url: string) {
         saveDetectedPlatform(platformQuery.data ?? detectPlatform());
         navigate("/lx/download/thanks");
-        window.open(value, "_blank", "noopener,noreferrer");
+        window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    function onMenuItemClicked(dropdownItem: DropdownOption) {
+        if (typeof dropdownItem.value !== "string" || !dropdownItem.value) return;
+        startDownload(dropdownItem.value);
     }
 
     function onRecommendedDownloadClick() {
         if (recommendedBuild?.url) {
-            saveDetectedPlatform(platformQuery.data ?? detectPlatform());
-            navigate("/lx/download/thanks");
-            window.open(recommendedBuild.url, "_blank", "noopener,noreferrer");
+            startDownload(recommendedBuild.url);
         }
     }
 
@@ -168,6 +166,7 @@ function LxDownload() {
                                     {downloadOptions.map((option) => (
                                         <button
                                             key={String(option.value)}
+                                            type="button"
                                             className="flex w-full justify-between gap-3 border-b border-border py-4 text-left text-sm hover:text-muted-foreground"
                                             onClick={() => onMenuItemClicked(option)}>
                                             {option.content}
@@ -183,4 +182,3 @@ function LxDownload() {
         </section>
     );
 }
-export const Component = () => LxDownload();

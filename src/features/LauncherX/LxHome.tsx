@@ -9,16 +9,36 @@ import PreviewSwap from "@/components/motion/preview-swap";
 import { ScrollReveal } from "@/components/motion/scroll-reveal";
 import { Button } from "@/components/ui/button";
 import { useCarousel } from "@/components/use-carousel";
-import type { zhCN } from "@/langs/zh_CN";
 
 import motionStyles from "@/components/motion/interactions.module.css";
 import showcase from "@/components/motion/showcase.module.css";
+
+function LxScreenshot({ index, caption }: { index: number; caption: string }) {
+    return (
+        <ScrollReveal asChild zoom>
+            <figure className={showcase.frame}>
+                <div className={showcase.media}>
+                    <Image
+                        src={`/assets/lx/LauncherX_${index}.webp`}
+                        alt={caption}
+                        width={1280}
+                        height={720}
+                        sizes="(max-width: 1023px) 100vw, 55vw"
+                        loading="lazy"
+                        className="w-full"
+                    />
+                </div>
+                <figcaption className={`m-kicker p-4 ${showcase.caption}`}>{caption}</figcaption>
+            </figure>
+        </ScrollReveal>
+    );
+}
 
 export default function LxHome() {
     const { t } = useTranslation();
     const carousel = useCarousel(4);
     const activePreview = carousel.active;
-    const copy = t("lxLanding", { returnObjects: true }) as typeof zhCN.translation.lxLanding;
+    const copy = t("lxLanding", { returnObjects: true });
     const previews = [
         { image: 1, caption: copy.home },
         { image: 2, caption: copy.versions },
@@ -45,24 +65,6 @@ export default function LxHome() {
         [20, 21]
     ];
     const storyCodes = ["02 / YOUR WORLDS", "03 / DISCOVER MORE", "04 / MAKE IT YOURS"];
-    const screenshot = (index: number, caption: string) => (
-        <ScrollReveal asChild zoom>
-            <figure className={showcase.frame}>
-                <div className={showcase.media}>
-                    <Image
-                        src={`/assets/lx/LauncherX_${index}.webp`}
-                        alt={caption}
-                        width={1280}
-                        height={720}
-                        sizes="(max-width: 1023px) 100vw, 55vw"
-                        loading="lazy"
-                        className="w-full"
-                    />
-                </div>
-                <figcaption className={`m-kicker p-4 ${showcase.caption}`}>{caption}</figcaption>
-            </figure>
-        </ScrollReveal>
-    );
     return (
         <>
             <section className="m-section">
@@ -198,7 +200,9 @@ export default function LxHome() {
                         </div>
                         <div className="grid min-w-0 gap-5">
                             {storyImages[index].map((image, i) => (
-                                <div key={image}>{screenshot(image, story.captions[i])}</div>
+                                <div key={image}>
+                                    <LxScreenshot index={image} caption={story.captions[i]} />
+                                </div>
                             ))}
                         </div>
                     </div>
@@ -241,7 +245,7 @@ export default function LxHome() {
                     />
                     <div className="m-grid">
                         {copy.steps.map((step, index) => (
-                            <ScrollReveal asChild key={index} index={index}>
+                            <ScrollReveal asChild key={step.title} index={index}>
                                 <article>
                                     <div className="m-rule m-kicker">STEP / 0{index + 1}</div>
                                     <h3>{step.title}</h3>

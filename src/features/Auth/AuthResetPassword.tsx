@@ -3,36 +3,32 @@ import { KeyRound as KeyIcon, User as UserIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import localForage from "@/lib/storage";
-
 import {
     Button,
     type FieldValidator,
     Form,
     type FormController,
+    FormItem,
     type FormProps,
     Input,
     Tooltip,
     notify
-} from "../../components/marathon/index.tsx";
-import { FormItem } from "../../components/marathon/index.tsx";
-import Constants from "../../helpers/Constants.ts";
-import { getSafeRedirect } from "../../helpers/RouteHelper.ts";
-import { getCurrentPageTheme } from "../../helpers/ThemeDetector.ts";
-import { useUrlQuery } from "../../helpers/UrlQueryHelper.ts";
-import { PasswordPattern } from "../../helpers/ValidationRules.ts";
-import { useNavigate } from "../../lib/navigation.ts";
-import { StoredPasswordResetEmail, confirmPasswordResetAsync } from "../../requests/LxAuthRequests.ts";
-import AllowedChars from "./AllowedChars.tsx";
+} from "@/components/marathon";
+import { getSafeRedirect } from "@/helpers/RouteHelper";
+import { useUrlQuery } from "@/helpers/UrlQueryHelper";
+import { PasswordPattern } from "@/helpers/ValidationRules";
+import { useNavigate } from "@/lib/navigation";
+import localForage from "@/lib/storage";
+import { StoredPasswordResetEmail, confirmPasswordResetAsync } from "@/requests/LxAuthRequests";
 
-interface FormData {
-    email?: string;
-    code?: string;
-    password?: string;
-    confirmPassword?: string;
+import AllowedChars from "./AllowedChars";
+
+function getStringField(fields: Record<string, unknown>, key: string): string {
+    const value = fields[key];
+    return typeof value === "string" ? value : "";
 }
 
-function AuthResetPassword() {
+export default function AuthResetPassword() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const query = useUrlQuery();
@@ -42,52 +38,60 @@ function AuthResetPassword() {
     const form = useRef<FormController>(null);
 
     useEffect(() => {
+        let cancelled = false;
+
         localForage
             .getItem<string>(StoredPasswordResetEmail)
             .then((email) => {
+                if (cancelled) return;
                 if (email) setSavedEmail(email);
                 form.current?.setFieldsValue({ email: email ?? "" });
             })
-            .catch(() => setSavedEmail(undefined));
+            .catch(() => {
+                if (!cancelled) setSavedEmail(undefined);
+            });
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const passwordsMatch: FieldValidator = async (value) => form.current?.getFieldValue("password") === value;
 
+    async function handleResetPasswordAsync(fields: Record<string, unknown>) {
+        const email = getStringField(fields, "email");
+        const code = getStringField(fields, "code");
+        const newPassword = getStringField(fields, "password");
+        if (!email || !code || !newPassword) return;
+
+        setIsLoading(true);
+        try {
+            const response = await confirmPasswordResetAsync({ email, code, newPassword });
+            if (response.status === 401) throw new Error(t("invalidOrExpiredResetCode"));
+            if (response.status === 400) throw new Error(t("passwordRuleDescription"));
+            if (response.status !== 200) throw new Error(t("passwordResetFailedDescription"));
+
+            await localForage.removeItem(StoredPasswordResetEmail);
+            await notify.success({
+                title: t("passwordResetSucceeded"),
+                content: t("passwordResetSucceededDescription"),
+                duration: 4000
+            });
+            navigate(`/auth/login?redirect=${encodeURIComponent(redirect)}`);
+        } catch (error) {
+            await notify.error({
+                title: t("passwordResetFailed"),
+                content: error instanceof Error ? error.message : t("passwordResetFailedDescription"),
+                duration: 4000
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
     const onSubmit: FormProps["onSubmit"] = (event) => {
         if (event.validateResult !== true) return;
-        const data = event.fields as FormData;
-        setIsLoading(true);
-
-        confirmPasswordResetAsync({ email: data.email!, code: data.code!, newPassword: data.password! })
-            .then(async (response) => {
-                if (response.status === 401) throw new Error(t("invalidOrExpiredResetCode"));
-                if (response.status === 400) throw new Error(t("passwordRuleDescription"));
-                if (response.status !== 200) throw new Error(t("passwordResetFailedDescription"));
-
-                await localForage.removeItem(StoredPasswordResetEmail);
-                await notify.success({
-                    title: t("passwordResetSucceeded"),
-                    content: t("passwordResetSucceededDescription"),
-                    placement: "top-right",
-                    duration: 4000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-                navigate(`/auth/login?redirect=${encodeURIComponent(redirect)}`);
-            })
-            .catch(async (error) => {
-                await notify.error({
-                    title: t("passwordResetFailed"),
-                    content: (error as Error).message,
-                    placement: "top-right",
-                    duration: 4000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-            })
-            .finally(() => setIsLoading(false));
+        void handleResetPasswordAsync(event.fields);
     };
 
     return (
@@ -123,16 +127,7 @@ function AuthResetPassword() {
                         placeholder={t("pleaseInputResetCode")}
                     />
                 </FormItem>
-                <FormItem className="m-0! h-px! p-0!">
-                    <div className="INTERNAL___WHERE_TOOLTIP_ATTACHES m-0! h-px! p-0!"></div>
-                </FormItem>
-                <Tooltip
-                    zIndex={1000}
-                    attach="div.INTERNAL___WHERE_TOOLTIP_ATTACHES"
-                    content={<AllowedChars />}
-                    trigger="focus"
-                    theme={getCurrentPageTheme() ? "default" : "light"}
-                    placement="top">
+                <Tooltip content={<AllowedChars />}>
                     <FormItem
                         name="password"
                         rules={[
@@ -171,5 +166,3 @@ function AuthResetPassword() {
         </div>
     );
 }
-
-export const Component = () => AuthResetPassword();

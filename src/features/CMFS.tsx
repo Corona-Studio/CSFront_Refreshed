@@ -117,7 +117,7 @@ export default function CMFS() {
                     />
                     <ol className="border-t border-border">
                         {([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map((event, index) => (
-                            <ScrollReveal asChild key={index} index={0}>
+                            <ScrollReveal asChild key={event} index={0}>
                                 <li className="grid grid-cols-[70px_1fr] gap-6 border-b border-border py-6">
                                     <span className="m-kicker">{2016 + index}</span>
                                     <div>

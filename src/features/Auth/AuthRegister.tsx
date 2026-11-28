@@ -1,45 +1,37 @@
 "use client";
 import { KeyRound as KeyIcon, User as User1Icon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+    Button,
+    type FieldValidator,
+    Form,
+    type FormController,
+    FormItem,
+    type FormProps,
+    Input,
+    Tooltip,
+    notify
+} from "@/components/marathon";
+import { getSafeRedirect } from "@/helpers/RouteHelper";
+import { useUrlQuery } from "@/helpers/UrlQueryHelper";
+import { PasswordPattern, UsernamePattern } from "@/helpers/ValidationRules";
+import { useNavigate } from "@/lib/navigation";
 import localForage from "@/lib/storage";
+import { StoredAuthEmail, registerAsync } from "@/requests/LxAuthRequests";
 
-import type { FieldValidator, FormController } from "../../components/marathon/index.tsx";
-import { Button, Form, type FormProps, Input, Tooltip, notify } from "../../components/marathon/index.tsx";
-import { FormItem } from "../../components/marathon/index.tsx";
-import { getSafeRedirect } from "../../helpers/RouteHelper.ts";
-import { getCurrentPageTheme } from "../../helpers/ThemeDetector.ts";
-import { useUrlQuery } from "../../helpers/UrlQueryHelper.ts";
-import { PasswordPattern, UsernamePattern } from "../../helpers/ValidationRules.ts";
-import { useNavigate } from "../../lib/navigation.ts";
-import { StoredAuthEmail, registerAsync } from "../../requests/LxAuthRequests.ts";
-import Constants from "./../../helpers/Constants.ts";
-import AllowedChars from "./AllowedChars.tsx";
+import AllowedChars from "./AllowedChars";
+import { useTurnstile } from "./useTurnstile";
 
 import layout from "./AuthFormLayout.module.css";
 
-const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-
-interface TurnstileApi {
-    render: (container: HTMLElement, options: Record<string, unknown>) => string;
-    reset: (widgetId: string) => void;
-    remove: (widgetId: string) => void;
+function getStringField(fields: Record<string, unknown>, key: string): string {
+    const value = fields[key];
+    return typeof value === "string" ? value : "";
 }
 
-declare global {
-    interface Window {
-        turnstile?: TurnstileApi;
-    }
-}
-
-interface FormData {
-    password?: string;
-    confirmPassword?: string;
-    username?: string;
-}
-
-function AuthRegister() {
+export default function AuthRegister() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const query = useUrlQuery();
@@ -48,181 +40,127 @@ function AuthRegister() {
 
     const form = useRef<FormController>(null);
     const [isLoading, setIsLoading] = useState(false);
-    const [turnstileToken, setTurnstileToken] = useState("");
-    const [turnstileLoadFailed, setTurnstileLoadFailed] = useState(false);
-    const turnstileContainer = useRef<HTMLDivElement>(null);
-    const widgetId = useRef<string | null>(null);
-
-    useEffect(() => {
-        if (!siteKey || !turnstileContainer.current) return;
-        const container = turnstileContainer.current;
-        let disposed = false;
-        const renderWidget = () => {
-            if (disposed || !window.turnstile) return;
-            widgetId.current = window.turnstile.render(container, {
-                sitekey: siteKey,
-                action: "register",
-                size: "flexible",
-                callback: (token: string) => setTurnstileToken(token),
-                "expired-callback": () => setTurnstileToken(""),
-                "error-callback": () => setTurnstileToken("")
-            });
-        };
-        const script = document.createElement("script");
-        if (window.turnstile) {
-            renderWidget();
-        } else {
-            script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-            script.async = true;
-            script.onload = renderWidget;
-            script.onerror = () => setTurnstileLoadFailed(true);
-            document.head.appendChild(script);
-        }
-        return () => {
-            disposed = true;
-            script.remove();
-            if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
-            widgetId.current = null;
-        };
-    }, []);
+    const turnstile = useTurnstile({ action: "register" });
 
     const rePassword: FieldValidator = async (value) => form.current?.getFieldValue("password") === value;
 
-    const onSubmit: FormProps["onSubmit"] = (e) => {
-        if (e.validateResult !== true) return;
-        if (!turnstileToken) return;
-
-        const formData = e.fields as FormData;
+    async function handleRegisterAsync(fields: Record<string, unknown>) {
+        const username = getStringField(fields, "username");
+        const password = getStringField(fields, "password");
+        if (!username || !password || !turnstile.token) return;
 
         setIsLoading(true);
+        try {
+            const r = await registerAsync({ password, username, turnstileToken: turnstile.token });
+            if (!r.status) throw new Error(t("backendServerError"));
+            if (r.status === 400) throw new Error(t("turnstileFailed"));
+            if (r.status === 403) throw new Error(t("usernameUsed"));
+            if (!r.response) throw new Error(t("unknownLoginErrorDescription"));
+            if (!r.response.succeeded) throw new Error(JSON.stringify(r.response.errors));
 
-        registerAsync({ password: formData.password!, username: formData.username!, turnstileToken })
-            .then(async (r) => {
-                if (!r || !r.status) throw new Error(t("backendServerError"));
-                if (r.status === 400) throw new Error(t("turnstileFailed"));
-                if (r.status === 403) throw new Error(t("usernameUsed"));
-                if (!r.response) throw new Error(t("unknownLoginErrorDescription"));
-                if (!r.response.succeeded) throw new Error(JSON.stringify(r.response.errors));
-
-                await localForage.setItem(StoredAuthEmail, formData.username!);
-                await notify.success({
-                    title: t("registerSucceeded"),
-                    content: t("registerSucceededDescription"),
-                    placement: "top-right",
-                    duration: 3000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-
-                navigate(`/auth/login?redirect=${encodeURIComponent(redirect)}`);
-            })
-            .catch(async (err) => {
-                await notify.error({
-                    title: t("registerFailed"),
-                    content: (err as Error).message,
-                    placement: "top-right",
-                    duration: 3000,
-                    offset: Constants.NotificationOffset,
-                    closeBtn: true,
-                    attach: () => document
-                });
-            })
-            .finally(() => {
-                setIsLoading(false);
-                setTurnstileToken("");
-                if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current);
+            await localForage.setItem(StoredAuthEmail, username);
+            await notify.success({
+                title: t("registerSucceeded"),
+                content: t("registerSucceededDescription"),
+                duration: 3000
             });
+
+            navigate(`/auth/login?redirect=${encodeURIComponent(redirect)}`);
+        } catch (error) {
+            await notify.error({
+                title: t("registerFailed"),
+                content: error instanceof Error ? error.message : t("backendServerError"),
+                duration: 3000
+            });
+        } finally {
+            setIsLoading(false);
+            turnstile.reset();
+        }
+    }
+
+    const onSubmit: FormProps["onSubmit"] = (e) => {
+        if (e.validateResult !== true) return;
+        if (!turnstile.token) return;
+        void handleRegisterAsync(e.fields);
     };
 
     return (
-        <>
-            <div className="w-full max-w-[520px] min-w-0 rounded-none bg-card p-5 transition sm:p-8">
-                <h1 className={`${layout.title} text-2xl leading-normal`}>{t("register")}</h1>
-                <Form ref={form} onSubmit={onSubmit} className="w-full min-w-0">
+        <div className="w-full max-w-[520px] min-w-0 rounded-none bg-card p-5 transition sm:p-8">
+            <h1 className={`${layout.title} text-2xl leading-normal`}>{t("register")}</h1>
+            <Form ref={form} onSubmit={onSubmit} className="w-full min-w-0">
+                <FormItem
+                    name="username"
+                    className={layout.field}
+                    rules={[
+                        { required: true, message: t("usernameRequired"), type: "error" },
+                        { pattern: UsernamePattern, message: t("usernameRuleDescription"), type: "error" }
+                    ]}>
+                    <Input
+                        disabled={isLoading}
+                        clearable
+                        prefixIcon={<User1Icon />}
+                        placeholder={t("pleaseInputUserName")}
+                    />
+                </FormItem>
+                <Tooltip content={<AllowedChars />}>
                     <FormItem
-                        name="username"
-                        className={layout.field}
-                        rules={[
-                            { required: true, message: t("usernameRequired"), type: "error" },
-                            { pattern: UsernamePattern, message: t("usernameRuleDescription"), type: "error" }
-                        ]}>
-                        <Input
-                            className="INTERNAL___WHERE_TOOLTIP_ATTACHES"
-                            disabled={isLoading}
-                            clearable={true}
-                            prefixIcon={<User1Icon />}
-                            placeholder={t("pleaseInputUserName")}
-                        />
-                    </FormItem>
-                    <Tooltip
-                        attach="div.INTERNAL___WHERE_TOOLTIP_ATTACHES"
-                        content={<AllowedChars />}
-                        trigger="focus"
-                        theme={getCurrentPageTheme() ? "default" : "light"}
-                        placement="bottom"
-                        overlayClassName="-translate-y-[48px] md:-translate-y-[24px]">
-                        <FormItem
-                            name="password"
-                            className={layout.field}
-                            rules={[
-                                { required: true, message: t("passwordRequired"), type: "error" },
-                                { pattern: PasswordPattern, message: t("passwordRuleDescription"), type: "error" }
-                            ]}>
-                            <Input
-                                name="password"
-                                disabled={isLoading}
-                                type="password"
-                                prefixIcon={<KeyIcon />}
-                                clearable={true}
-                                placeholder={t("pleaseInputPassword")}
-                            />
-                        </FormItem>
-                    </Tooltip>
-
-                    <FormItem
-                        name="confirmPassword"
+                        name="password"
                         className={layout.field}
                         rules={[
                             { required: true, message: t("passwordRequired"), type: "error" },
-                            { validator: rePassword, message: t("passwordIsNotSame") }
+                            { pattern: PasswordPattern, message: t("passwordRuleDescription"), type: "error" }
                         ]}>
                         <Input
+                            name="password"
                             disabled={isLoading}
                             type="password"
                             prefixIcon={<KeyIcon />}
-                            clearable={true}
-                            placeholder={t("confirmPassword")}
+                            clearable
+                            placeholder={t("pleaseInputPassword")}
                         />
                     </FormItem>
-                    <div className={layout.turnstile}>
-                        <div ref={turnstileContainer} className="w-full min-w-0" />
-                        {(!siteKey || turnstileLoadFailed) && (
-                            <p className="mt-2 text-sm text-destructive">{t("turnstileUnavailable")}</p>
-                        )}
-                    </div>
-                    <div className={layout.actions}>
-                        <Button
-                            className="min-w-0 flex-1"
-                            loading={isLoading}
-                            disabled={!turnstileToken}
-                            theme="primary"
-                            type="submit"
-                            block>
-                            {t("register")}
-                        </Button>
-                        <Button
-                            className="shrink-0"
-                            theme="default"
-                            type="reset"
-                            onClick={() => navigate(`/auth/login?redirect=${encodeURIComponent(redirect)}`)}>
-                            {t("login")}
-                        </Button>
-                    </div>
-                </Form>
-            </div>
-        </>
+                </Tooltip>
+
+                <FormItem
+                    name="confirmPassword"
+                    className={layout.field}
+                    rules={[
+                        { required: true, message: t("passwordRequired"), type: "error" },
+                        { validator: rePassword, message: t("passwordIsNotSame") }
+                    ]}>
+                    <Input
+                        disabled={isLoading}
+                        type="password"
+                        prefixIcon={<KeyIcon />}
+                        clearable
+                        placeholder={t("confirmPassword")}
+                    />
+                </FormItem>
+                <div className={layout.turnstile}>
+                    <div ref={turnstile.containerRef} className="w-full min-w-0" />
+                    {(!turnstile.isConfigured || turnstile.loadFailed) && (
+                        <p className="mt-2 text-sm text-destructive">{t("turnstileUnavailable")}</p>
+                    )}
+                </div>
+                <div className={layout.actions}>
+                    <Button
+                        className="min-w-0 flex-1"
+                        loading={isLoading}
+                        disabled={!turnstile.token}
+                        theme="primary"
+                        type="submit"
+                        block>
+                        {t("register")}
+                    </Button>
+                    <Button
+                        className="shrink-0"
+                        theme="default"
+                        type="reset"
+                        onClick={() => navigate(`/auth/login?redirect=${encodeURIComponent(redirect)}`)}>
+                        {t("login")}
+                    </Button>
+                </div>
+            </Form>
+        </div>
     );
 }
-
-export const Component = () => AuthRegister();
