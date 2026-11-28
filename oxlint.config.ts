@@ -19,14 +19,17 @@ export default defineConfig({
         "eslint/eqeqeq": ["error", "always", { null: "ignore" }],
         "eslint/no-var": "error",
         "eslint/prefer-const": "error",
+        "eslint/no-console": "error",
         "eslint/no-debugger": "error",
         "eslint/no-eval": "error",
+        "import/no-cycle": "error",
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "error",
         "typescript/consistent-type-imports": [
             "error",
             { prefer: "type-imports", fixStyle: "separate-type-imports", disallowTypeAnnotations: false }
         ],
+        "typescript/no-deprecated": "error",
         "typescript/no-explicit-any": "error",
         "typescript/no-floating-promises": "error",
         "typescript/no-misused-promises": "error",
@@ -39,5 +42,13 @@ export default defineConfig({
         // SVG charts and composite carousel groups legitimately need explicit ARIA roles.
         "jsx-a11y/prefer-tag-over-role": "off"
     },
+    overrides: [
+        {
+            files: ["scripts/**"],
+            rules: {
+                "eslint/no-console": "off"
+            }
+        }
+    ],
     settings: { "jsx-a11y": { components: { Link: "a", Image: "img" } } }
 });

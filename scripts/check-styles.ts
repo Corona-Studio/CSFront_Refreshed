@@ -3,6 +3,191 @@ import path from "node:path";
 
 import { parseSync, Visitor } from "oxc-parser";
 import postcss from "postcss";
+import type { AnyNode, Rule } from "postcss";
+
+const isTestFile = (file: string) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file);
+
+function isExistingFile(filePath: string): boolean {
+    try {
+        return fs.statSync(filePath).isFile();
+    } catch {
+        return false;
+    }
+}
+
+function parseCssImportSpecifier(params: string): string | undefined {
+    const trimmed = params.trim();
+    const quoted = trimmed.match(/^["']([^"']+)["']/);
+    if (quoted) return quoted[1];
+    const url = trimmed.match(/^url\(\s*(?:["']([^"']+)["']|([^)\s"']+))\s*\)/i);
+    return url?.[1] ?? url?.[2];
+}
+
+function isLocalCssImport(specifier: string): boolean {
+    return specifier.startsWith("./") || specifier.startsWith("../") || specifier.startsWith("@/");
+}
+
+function stripCssComments(text: string): string {
+    return text.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+function isInsideGlobalBlock(rule: Rule): boolean {
+    let parent: AnyNode | undefined = rule.parent;
+    while (parent) {
+        if (parent.type === "rule") {
+            const normalized = stripCssComments(parent.selector).trim();
+            if (normalized === ":global") return true;
+            if (normalized === ":local") return false;
+        }
+        parent = parent.parent;
+    }
+    return false;
+}
+
+function skipQuotedString(selector: string, start: number): number {
+    const quote = selector[start];
+    let index = start + 1;
+    while (index < selector.length) {
+        if (selector[index] === "\\") {
+            index += 2;
+            continue;
+        }
+        if (selector[index] === quote) return index + 1;
+        index += 1;
+    }
+    return index;
+}
+
+function skipAttributeSelector(selector: string, start: number): number {
+    let index = start + 1;
+    while (index < selector.length) {
+        const ch = selector[index];
+        if (ch === "\\") {
+            index += 2;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            index = skipQuotedString(selector, index);
+            continue;
+        }
+        if (ch === "]") return index + 1;
+        index += 1;
+    }
+    return index;
+}
+
+function matchScopePseudo(selector: string, index: number, name: ":global" | ":local"): "functional" | "bare" | null {
+    if (!selector.startsWith(name, index)) return null;
+    const prev = index > 0 ? selector[index - 1] : undefined;
+    if (prev === ":" || prev === "\\") return null;
+    const next = selector[index + name.length];
+    if (next === "(") return "functional";
+    if (!next || !/[\w-]/.test(next)) return "bare";
+    return null;
+}
+
+/**
+ * Extracts only the locally scoped portions of a CSS Modules selector.
+ * Handles nested parentheses inside `:global(...)` / `:local(...)`, quoted strings
+ * and attribute selectors, bare `:global` / `:local` switches, and ancestor `:global` blocks.
+ */
+function extractLocalSelector(selector: string, defaultGlobal = false): string {
+    let inGlobal = defaultGlobal;
+    const parenStack: Array<{ prevGlobal: boolean; resetOnClose: boolean }> = [];
+    let output = "";
+    let index = 0;
+
+    while (index < selector.length) {
+        const ch = selector[index];
+
+        if (ch === "/" && selector[index + 1] === "*") {
+            const end = selector.indexOf("*/", index + 2);
+            index = end === -1 ? selector.length : end + 2;
+            if (!inGlobal) output += " ";
+            continue;
+        }
+
+        if (ch === "\\") {
+            const next = selector[index + 1] ?? "";
+            if (!inGlobal) output += ch + next;
+            index += next ? 2 : 1;
+            continue;
+        }
+
+        if (ch === '"' || ch === "'") {
+            index = skipQuotedString(selector, index);
+            continue;
+        }
+
+        if (ch === "[") {
+            index = skipAttributeSelector(selector, index);
+            continue;
+        }
+
+        if (ch === ":") {
+            const globalKind = matchScopePseudo(selector, index, ":global");
+            if (globalKind === "functional") {
+                parenStack.push({ prevGlobal: inGlobal, resetOnClose: true });
+                inGlobal = true;
+                output += " ";
+                index += ":global(".length;
+                continue;
+            }
+            if (globalKind === "bare") {
+                inGlobal = true;
+                output += " ";
+                index += ":global".length;
+                continue;
+            }
+
+            const localKind = matchScopePseudo(selector, index, ":local");
+            if (localKind === "functional") {
+                parenStack.push({ prevGlobal: inGlobal, resetOnClose: true });
+                inGlobal = false;
+                output += " ";
+                index += ":local(".length;
+                continue;
+            }
+            if (localKind === "bare") {
+                inGlobal = false;
+                output += " ";
+                index += ":local".length;
+                continue;
+            }
+        }
+
+        if (ch === "(") {
+            parenStack.push({ prevGlobal: inGlobal, resetOnClose: false });
+            if (!inGlobal) output += ch;
+            index += 1;
+            continue;
+        }
+
+        if (ch === ")") {
+            const frame = parenStack.pop();
+            if (frame?.resetOnClose) {
+                inGlobal = frame.prevGlobal;
+                output += " ";
+            } else if (!inGlobal) {
+                output += ch;
+            }
+            index += 1;
+            continue;
+        }
+
+        if (ch === "," && parenStack.length === 0) {
+            inGlobal = defaultGlobal;
+            output += ",";
+            index += 1;
+            continue;
+        }
+
+        if (!inGlobal) output += ch;
+        index += 1;
+    }
+
+    return output;
+}
 
 export function checkStyles(root = process.cwd()) {
     const sourceRoot = path.join(root, "src");
@@ -51,8 +236,8 @@ export function checkStyles(root = process.cwd()) {
         }
         const names = new Set<string>();
         tree.walkRules((rule) => {
-            // Global hooks do not export module class names.
-            const local = rule.selector.replace(/:global\([^)]*\)/g, "");
+            // Global hooks and :global blocks do not export module class names.
+            const local = extractLocalSelector(rule.selector, isInsideGlobalBlock(rule));
             for (const match of local.matchAll(/\.([A-Za-z_][\w-]*)/g)) names.add(match[1]);
             const declarations = new Set<string>();
             rule.each((node) => {
@@ -72,8 +257,14 @@ export function checkStyles(root = process.cwd()) {
                 );
         });
         tree.walkAtRules("import", (rule) => {
-            const match = rule.params.match(/^["']([^"']+\.css)["']/);
-            if (match) referenced.add(resolve(file, match[1]));
+            const specifier = parseCssImportSpecifier(rule.params);
+            if (!specifier || !isLocalCssImport(specifier)) return;
+            const target = resolve(file, specifier);
+            if (!isExistingFile(target)) {
+                report(file, rule.source?.start?.line ?? 1, `Stylesheet does not exist: ${specifier}.`);
+                return;
+            }
+            referenced.add(target);
         });
         classes.set(file, names);
     }
@@ -86,15 +277,17 @@ export function checkStyles(root = process.cwd()) {
             report(file, lineAt(error.labels[0]?.start ?? 0), `Source parse error: ${error.message}`);
         }
         const modules = new Map<string, string>();
+        const testFile = isTestFile(file);
         for (const statement of source.program.body) {
             if (statement.type !== "ImportDeclaration") continue;
             const specifier = statement.source.value;
             if (!specifier.endsWith(".css")) continue;
+            const line = lineAt(statement.start);
             const target = resolve(file, specifier);
-            referenced.add(target);
-            if (!classes.has(target)) report(file, 1, `Stylesheet does not exist: ${specifier}.`);
+            if (!testFile) referenced.add(target);
+            if (!classes.has(target)) report(file, line, `Stylesheet does not exist: ${specifier}.`);
             if (!specifier.endsWith(".module.css") && relativePath(file) !== "src/app/layout.tsx")
-                report(file, 1, "Only the root layout may import global CSS.");
+                report(file, line, "Only the root layout may import global CSS.");
             const binding = statement.specifiers.find((specifier) => specifier.type === "ImportDefaultSpecifier");
             if (binding) modules.set(binding.local.name, target);
         }
