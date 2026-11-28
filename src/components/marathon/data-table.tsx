@@ -18,9 +18,6 @@ export interface DataTableColumn<T> {
     align?: "left" | "center" | "right";
     cell?: ((context: { row: T; rowIndex: number }) => ReactNode) | string;
     sorter?: (left: T, right: T) => number;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    fixed?: string;
-    ellipsis?: boolean;
 }
 export interface Pagination {
     current: number;
@@ -28,8 +25,6 @@ export interface Pagination {
     total: number;
     pageSizeOptions?: number[];
     showPageSize?: boolean;
-    // Legacy TDesign compatibility prop; slated for Stage 2C removal.
-    showJumper?: boolean;
     onChange: (page: { current: number; pageSize: number }) => void;
 }
 export interface DataTableProps<T> {
@@ -42,10 +37,6 @@ export interface DataTableProps<T> {
     paginationMode?: "client" | "server";
     className?: string;
     tableLayout?: "fixed" | "auto";
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    hover?: boolean;
-    stripe?: boolean;
-    bordered?: boolean;
 }
 
 function getRowField(row: unknown, key: string): unknown {

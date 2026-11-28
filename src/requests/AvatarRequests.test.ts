@@ -14,7 +14,10 @@ it("uploads the square PNG with the expected multipart field and bearer token, a
         expect(config.method).toBe("post");
         expect(config.headers.Authorization).toBe("Bearer token");
         expect(config.data).toBeInstanceOf(FormData);
-        const file = (config.data as FormData).get("file") as File;
+        if (!(config.data instanceof FormData)) throw new Error("Expected FormData payload");
+        const file = config.data.get("file");
+        expect(file).toBeInstanceOf(File);
+        if (!(file instanceof File)) throw new Error("Expected File upload entry");
         expect(file.name).toBe("avatar.png");
         expect(file.type).toBe("image/png");
         return { config, status: 200, statusText: "OK", headers: {}, data: "" };

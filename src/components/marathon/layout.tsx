@@ -32,10 +32,6 @@ export interface PanelProps {
     className?: string;
     style?: CSSProperties;
     hoverShadow?: boolean;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    bordered?: boolean;
-    headerBordered?: boolean;
-    theme?: string;
 }
 export function Card({ children, title, subtitle, actions, footer, cover, className, style, hoverShadow }: PanelProps) {
     return (
@@ -74,8 +70,6 @@ export function Space({
     size?: string | number;
     className?: string;
     style?: CSSProperties;
-    // Legacy TDesign compatibility prop; slated for Stage 2C removal.
-    breakLine?: boolean;
 }) {
     return (
         <div
@@ -91,17 +85,7 @@ export function Space({
         </div>
     );
 }
-export function Row({
-    children,
-    className
-}: {
-    children?: ReactNode;
-    className?: string;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    gutter?: number | number[];
-    justify?: string;
-    align?: string;
-}) {
+export function Row({ children, className }: { children?: ReactNode; className?: string }) {
     return <div className={cn("grid grid-cols-12 gap-4", className)}>{children}</div>;
 }
 const spans: Record<number, string> = {
@@ -123,9 +107,6 @@ export function Col({
     md?: number;
     lg?: number;
     className?: string;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    sm?: number;
-    xl?: number;
 }) {
     return <div className={cn("col-span-12 min-w-0", spans[lg ?? md ?? span], className)}>{children}</div>;
 }
@@ -181,13 +162,6 @@ export function Loading({
     loading?: boolean;
     className?: string;
     text?: ReactNode;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    indicator?: boolean;
-    preventScrollThrough?: boolean;
-    showOverlay?: boolean;
-    size?: string | number;
-    fullscreen?: boolean;
-    delay?: number;
 }) {
     const { t } = useTranslation();
     return (
@@ -218,23 +192,10 @@ export function Skeleton({
     loading?: boolean;
     children?: ReactNode;
     className?: string;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    animation?: string;
-    theme?: string;
 }) {
     return loading ? <SkeletonRoot className={cn("h-24 w-full rounded-none", className)} /> : children;
 }
-export function Avatar({
-    image,
-    children,
-    size = "40px"
-}: {
-    image?: string;
-    children?: ReactNode;
-    size?: string;
-    // Legacy TDesign compatibility prop; slated for Stage 2C removal.
-    shape?: string;
-}) {
+export function Avatar({ image, children, size = "40px" }: { image?: string; children?: ReactNode; size?: string }) {
     return (
         <AvatarRoot style={{ width: size, height: size }}>
             <AvatarImage src={image} />
@@ -242,14 +203,7 @@ export function Avatar({
         </AvatarRoot>
     );
 }
-export function Divider({
-    className
-}: {
-    className?: string;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    align?: string;
-    layout?: string;
-}) {
+export function Divider({ className }: { className?: string }) {
     return <Separator className={cn("my-6", className)} />;
 }
 export function SectionHeading({

@@ -25,8 +25,8 @@ LCP 减少约 39.4%，图片传输量减少约 47.4%。优化前分数为 54、7
 - 保留 Next.js App Router / Turbopack 自带的路由分包，不引入 Webpack `splitChunks` 配置。额外开启 `radix-ui`、`motion` 和 Marathon barrel 的 `optimizePackageImports`，减少无关模块；该 Next.js 配置仍标记为 experimental，升级后应复测。
 - `QueryProvider` 只在 `/user`、`/admin`、`/lx/download` 路由挂载，保留原来的查询缓存参数。跨这些路由组会重新建立缓存。
 - `MotionProvider` 收敛到 LauncherX 的 `PreviewSwap`，首页无需加载 `LazyMotion` features。
-- 首页 Three.js 背景保持独立 dynamic chunk；先通过 SSR 输出原有渐变、遮罩和标记，等关键资源的 `load` 和浏览器空闲后再下载 WebGL。保留动画，不依赖人为长延时或识别 Lighthouse；导航时取消待执行任务。
-- 去掉根布局与首页的整页 Suspense，以及全站 loading boundary。原占位会先把页脚放到首屏附近，再因正文替换产生 0.213 的 CLS。数据路由保留局部 loading；账号 ConsoleShell 的 `useSearchParams` 保留必要的 Suspense。
+- 首页 Three.js 背景保持独立 dynamic chunk；先通过 SSR 输出原有渐变、遮罩和标记，等关键资源的 `load` 和浏览器空闲后再下载 WebGL。认证侧栏将 `AuthAsciiFluid` 与 `AuthAsciiKnot` 同样按需动态加载（`ssr: false`），使 `/auth/login` 与 `/auth/register` 首屏不再引入 `three`。保留动画，不依赖人为长延时或识别 Lighthouse；导航时取消待执行任务。
+- 去掉根布局、首页及非认证业务页多余的整页 Suspense，以及全站 loading boundary。原占位会先把页脚放到首屏附近，再因正文替换产生 0.213 的 CLS。数据路由保留局部 loading；使用 `useSearchParams` 的 `/auth/*` 页面与控制台 `ConsoleShell` 保留必要的 Suspense。
 - 首次访问直接显示正文；首页不再给 LCP 内容加淡入，整页淡入只用于后续客户端路由切换。
 - 社区图片 `sizes` 与真实的两列/四列网格一致，并设置 `w-full`。保留 Next Image、lazy loading 和 logo preload。
 
@@ -50,8 +50,8 @@ pnpm perf:audit http://localhost:3217 after 3 desktop
 
 ## 验证与限制
 
-生产构建、TypeScript、ESLint、样式检查均通过；23 个测试文件、115 项测试通过。新增测试覆盖 WebGL 延后加载的 SSR、空闲调度及卸载取消，以及首次绘制与路由动画。浏览器检查确认首屏背景、轮播切换、语言切换、LauncherX 与下载页，以及未登录账号和管理员的登录跳转。
+以上 2026-10-04 基准测量时全站构建、类型检查、样式检查与单元测试均已通过，之后已统一迁移至 `pnpm quality`（Oxfmt、TypeScript 7、类型感知 Oxlint、样式审计、Vitest 与生产构建），并持续覆盖 WebGL 延后加载的 SSR、空闲调度及卸载取消、首次绘制与路由动画，以及语言切换与业务流程测试。
 
-浏览器额外检查发现：持久化英文后整页重新进入 `/lx` 和登录页时，存在 React #418 文本 hydration 警告；默认中文路径未出现该警告。语言恢复仍使用原来的全局 i18n 初始化逻辑，本次性能改动没有调整此行为，暂不宣称英文整页重载已通过 hydration 检查。
+早期浏览器检查曾发现：持久化英文后整页重新进入 `/lx` 和登录页时，存在 React #418 文本 hydration 警告。该问题已在后续重构中修复：`src/i18n.ts` 使用同步初始化（`initAsync: false`），`src/app/providers.tsx` 在 hydration 完成后通过 `requestAnimationFrame` + `startTransition` 恢复持久化语言，并移除了非认证页面的多余 `<Suspense>` 包装。
 
 实现参考：[Next.js lazy loading](https://nextjs.org/docs/app/guides/lazy-loading)、[package bundling](https://nextjs.org/docs/app/guides/package-bundling)，并以项目安装的 Next.js 16.4.6 文档为准。

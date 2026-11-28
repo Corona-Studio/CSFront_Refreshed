@@ -280,6 +280,7 @@ export default function AdminNotifications() {
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noNotifications")}
+                    paginationMode="server"
                     pagination={{
                         current: table.pagination.current,
                         pageSize: table.pagination.pageSize,

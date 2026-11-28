@@ -4,11 +4,12 @@ CSFront uses Next.js App Router, React 19, Tailwind CSS 4 and source-owned shadc
 
 ## Layers
 
-- `src/app`: URL routes, server metadata, layouts, loading/error/404 boundaries and providers.
+- `src/app`: URL routes, server metadata, layouts, loading/error/global-error/404 boundaries and providers.
 - `src/features`: domain pages and their query/mutation workflows.
 - `src/components/ui`: shadcn primitives generated from the official registry. Add primitives with `pnpm dlx shadcn@latest add <component>`; use `@/lib/utils` for `cn`.
 - `src/components/marathon`: product components built on those primitives: controls, panels, forms, data tables and the console shell.
-- `src/helpers`, `src/requests`: platform/session/validation helpers and typed API contracts. API contracts do not depend on the view layer.
+- `src/hooks`: shared client hooks (`useDebouncedValue`, `useServerTableState`, `useClipboardCopy`, `useTick`).
+- `src/helpers`, `src/requests`: platform/session/validation helpers, typed API contracts, and centralized React Query keys (`src/requests/queryKeys.ts`). API contracts do not depend on the view layer.
 
 ## Visual rules
 
@@ -20,9 +21,9 @@ Use square corners, thin rules, large tightly tracked headings, monospace identi
 
 Bright amber orange `primary` is a fill, paired with `primary-foreground`. Use `primary-ink` for links and icons on ordinary surfaces; it is deep ochre in light mode and bright amber orange in dark mode. Hover surfaces use the quieter `accent` pair. Charts use independent `chart-1` through `chart-5` tokens (teal, copper, slate, violet, ochre), with lighter variants in dark mode and `chart-grid` for guides. Failed login trends use a dashed line as well as color. Do not use brand yellow for chart series on white cards. `/design-system` includes clearly labelled simulated chart data for visual review without authentication.
 
-`Button` provides disabled/loading states. `Dialog` uses Radix focus trapping and focus restoration, prevents dismissal while confirming, and includes a labelled heading. `Form` uses React Hook Form; fields have associated labels and errors. `DataTable` distinguishes local lists from API pages, exposes sorting and respects loading/empty states. Keep API mutations in feature components.
+`Button` provides disabled/loading states. `Dialog` uses Radix focus trapping and focus restoration, prevents dismissal while confirming, and includes a labelled heading. `Form` uses React Hook Form with React 19 `ref` props and `useId()`-scoped field/error IDs. `DataTable` supports explicit `paginationMode` (`"client"` or `"server"`), exposes sorting, and respects loading/empty states. Keep API mutations in feature components.
 
-The ASCII scene remains a client-only dynamically loaded component, with reduced-motion and GPU cleanup behavior preserved. CSS respects reduced motion globally. Theme preference and language remain compatible with existing storage keys.
+The home (`KineticAsciiBackground`) and auth (`AuthAsciiFluid`, `AuthAsciiKnot`) ASCII scenes are client-only dynamically loaded components, with reduced-motion and GPU cleanup behavior preserved. CSS respects reduced motion globally. Theme preference and language remain compatible with existing storage keys.
 
 ## Authentication
 
@@ -38,4 +39,4 @@ Environment files are ignored by Git; use `.env.example` for local setup and con
 
 Existing routes including `/auth/forgetPassword`, `/auth/resetPassword`, and dynamic contribution IDs are preserved. `/launcherx/download` redirects to `/lx/download`.
 
-Run `pnpm quality` before shipping. Unit tests cover API contracts, redirect safety, avatar processing, platform detection, notification normalization, verification expiration, forms, table behavior and confirmation dialogs. Authenticated end-to-end validation still needs a test account and a running backend.
+Run `pnpm quality` before shipping. Unit and DOM tests cover API contracts, session validation, redirect safety, avatar processing, platform detection, notification normalization, verification expiration, i18n parity, shared hooks, error boundaries, auth/user/admin flows, forms, table behavior and confirmation dialogs. Authenticated end-to-end validation still needs a test account and a running backend.

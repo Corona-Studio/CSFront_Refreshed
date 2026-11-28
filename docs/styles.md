@@ -6,7 +6,7 @@
 
 - 443 行 `globals.css` 同时包含主题、基础规则、营销布局、认证布局、控制台和数据表格。
 - `Home.module.css` 的旧首页规则没有任何引用，已经与当前首页实现脱节。
-- Fallback、GradientText、InfiniteScroll 使用全局类名；InfiniteScroll 与 MagicBento 将实例参数写入全局 `<style>`，多个实例会相互覆盖。
+- 早期未接入页面的旧组件曾混用全局类名或在运行时写入 `<style>`（这些遗留组件及未引用全局样式文件现已清理移除）。
 - 用户、赞助者、构建管理页面重复了共享管理表格规则。
 - AuthFormLayout 与构建开关存在多余 `!important`；首页通过强制工具类覆盖共享布局的后代选择器。
 - Board 与仪表盘图表存在指向未定义模块类名的引用。
@@ -30,7 +30,7 @@
 1. 简单布局、间距和已有语义颜色使用 Tailwind，类名通过 `cn` 合并；公共组件的变化优先通过已有变体表达。
 2. 复杂选择器、伪元素、关键帧、多个响应式状态使用与组件同目录的 CSS Module。
 3. 全局规则只进入上表中的四个全局文件。组件不得直接导入普通 `.css`，不得生成运行时 `<style>`。
-4. 静态样式不要散落在 `style` 中；尺寸、裁切坐标、图表高度、用户图片、动画数值等运行时参数可以使用 `style`。伪元素所需参数通过组件根节点的 CSS 自定义属性传入，例如组件自定义的 `--glow-color`。
+4. 静态样式不要散落在 `style` 中；尺寸、裁切坐标、图表高度、用户图片、动画数值等运行时参数可以使用 `style`。需要按组件或页面定制的参数可通过 CSS 自定义属性传入，例如管理表格的 `--admin-table-row-height`。
 5. 共用主题使用 `var(--card)`、`var(--foreground)`、`var(--primary-ink)` 等语义变量或对应 Tailwind 工具类。ASCII 场景和第三方动画的固定艺术配色可以保留在局部组件中；不要把这些颜色提升成全站主题。
 6. 模块类名必须从模块对象读取，不能在生成的类名后拼接后缀。新增代码采用有语义的 camelCase；本次迁移的第三方类名保留原有拼写以减少动画钩子的变动。
 
@@ -50,10 +50,9 @@ Tailwind 的顺序是 `theme → base → components → utilities`。全局入�
 
 ## 检查与验证
 
-- `pnpm lint:styles`：解析所有源 CSS；检查文件引用、组件全局 CSS、静态 CSS Module 类名、重复声明、非基础文件的 `!important` 和组件 `<style>`。
+- `pnpm lint:styles`：基于 `oxc-parser` 与 PostCSS 解析所有源 CSS；检查样式引用与本地 CSS `@import` 存在性、排除测试文件后的孤立样式表、组件全局 CSS、静态 CSS Module 类名（含嵌套 `:global(...)`/`:local(...)` 作用域解析）、重复声明、非基础文件的 `!important` 和组件 `<style>`。
 - `pnpm lint`：同时执行 Oxlint（含类型感知规则）和样式检查，`pnpm quality` 也自动包含这些规则。
-- `pnpm quality`：样式检查、现有单元测试、TypeScript、生产构建。
-- InfiniteScroll 曾增加多实例回归测试；该未接入页面的示例组件及测试已在依赖清理中移除。
+- `pnpm quality`：格式检查、TypeScript 7、Oxlint 与样式审计、单元测试与生产构建。
 
 检查器是针对当前架构的轻量约束，不能替代浏览器视觉验证：动态类名、Tailwind 字符串中的强制修饰符、所有 CSS 属性语义和视觉差异不在它的完整校验范围内。涉及布局或主题变动时，应在生产构建中检查首页、登录/注册、设计系统以及桌面/手机宽度；认证后的后台流程仍需要测试账号和后端。
 

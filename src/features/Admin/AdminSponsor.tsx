@@ -343,6 +343,7 @@ export default function AdminSponsor() {
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noSponsors")}
+                    paginationMode="server"
                     pagination={{
                         current: table.pagination.current,
                         pageSize: table.pagination.pageSize,

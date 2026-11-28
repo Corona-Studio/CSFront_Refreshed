@@ -26,7 +26,9 @@ it.each([true, false])("sets login ban to %s independently from contribution ban
     csBackend.defaults.adapter = async (config) => {
         expect(config.url).toBe("/Admin/users/user/login-ban");
         expect(config.method).toBe("patch");
-        expect(JSON.parse(config.data as string)).toEqual({ isLoginBanned });
+        expect(typeof config.data).toBe("string");
+        if (typeof config.data !== "string") throw new Error("Expected JSON string payload");
+        expect(JSON.parse(config.data)).toEqual({ isLoginBanned });
         expect(config.headers.Authorization).toBe("Bearer admin-token");
         return { config, status: 200, statusText: "", headers: {}, data: { id: "user", isLoginBanned } };
     };
@@ -38,7 +40,9 @@ it("transfers redemptions with an explicit target account and admin authenticati
     csBackend.defaults.adapter = async (config) => {
         expect(config.url).toBe("/Admin/users/old%2Fid/redemptions/transfer");
         expect(config.method).toBe("post");
-        expect(JSON.parse(config.data as string)).toEqual({ targetUserId: "new-id" });
+        expect(typeof config.data).toBe("string");
+        if (typeof config.data !== "string") throw new Error("Expected JSON string payload");
+        expect(JSON.parse(config.data)).toEqual({ targetUserId: "new-id" });
         expect(config.headers.Authorization).toBe("Bearer admin-token");
         return { config, status: 200, statusText: "", headers: {}, data: { transferredCount: 2 } };
     };

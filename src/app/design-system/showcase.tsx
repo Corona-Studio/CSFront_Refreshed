@@ -106,6 +106,7 @@ export default function Showcase() {
                         data={rows}
                         columns={columns}
                         rowKey="id"
+                        paginationMode="client"
                         pagination={{
                             ...page,
                             total: rows.length,

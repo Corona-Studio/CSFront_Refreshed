@@ -346,6 +346,7 @@ export default function AdminBuilds() {
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noMatchingBuilds")}
+                    paginationMode="client"
                     pagination={{
                         current: pagination.current,
                         pageSize: pagination.pageSize,

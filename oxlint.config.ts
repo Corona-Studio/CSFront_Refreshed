@@ -25,6 +25,8 @@ export default defineConfig({
         "import/no-cycle": "error",
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "error",
+        "react/no-array-index-key": "error",
+        "react/no-unstable-nested-components": "error",
         "typescript/consistent-type-imports": [
             "error",
             { prefer: "type-imports", fixStyle: "separate-type-imports", disallowTypeAnnotations: false }
@@ -33,6 +35,10 @@ export default defineConfig({
         "typescript/no-explicit-any": "error",
         "typescript/no-floating-promises": "error",
         "typescript/no-misused-promises": "error",
+        "typescript/no-non-null-assertion": "error",
+        "typescript/no-unnecessary-type-assertion": "error",
+        "typescript/no-unsafe-enum-assignment": "error",
+        "typescript/no-unsafe-type-assertion": "error",
         "typescript/await-thenable": "error",
         "typescript/switch-exhaustiveness-check": "error",
         "vitest/no-focused-tests": "error",

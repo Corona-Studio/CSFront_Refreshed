@@ -109,8 +109,6 @@ export interface InputProps extends Omit<ComponentProps<"input">, "onChange" | "
     suffix?: ReactNode;
     clearable?: boolean;
     maxlength?: number;
-    // Legacy TDesign compatibility prop; slated for Stage 2C removal.
-    size?: "small" | "medium" | "large";
     status?: string;
     tips?: ReactNode;
 }
@@ -121,7 +119,6 @@ export function Input({
     suffix,
     clearable,
     maxlength,
-    size: _size,
     status,
     tips,
     className,
@@ -308,13 +305,6 @@ export function Dropdown({
     children: ReactNode;
     options?: DropdownOption[];
     onClick?: (option: DropdownOption) => void;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    minColumnWidth?: number;
-    maxColumnWidth?: number;
-    trigger?: string;
-    placement?: string;
-    direction?: string;
-    hideAfterItemClick?: boolean;
 }) {
     return (
         <DropdownMenu>
@@ -378,20 +368,7 @@ export function Select({
         </SelectRoot>
     );
 }
-export function Tooltip({
-    children,
-    content
-}: {
-    children: ReactNode;
-    content?: ReactNode;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    zIndex?: number;
-    attach?: string;
-    trigger?: string;
-    theme?: string;
-    placement?: string;
-    overlayClassName?: string;
-}) {
+export function Tooltip({ children, content }: { children: ReactNode; content?: ReactNode }) {
     return (
         <TooltipRoot>
             <TooltipTrigger asChild>
@@ -410,18 +387,7 @@ const tagThemeClasses: Record<Theme, string> = {
     warning: "border-warning/50 text-warning",
     info: "border-chart-3/50 text-chart-3"
 };
-export function Tag({
-    children,
-    theme,
-    className
-}: {
-    children?: ReactNode;
-    theme?: Theme;
-    className?: string;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    variant?: string;
-    size?: string;
-}) {
+export function Tag({ children, theme, className }: { children?: ReactNode; theme?: Theme; className?: string }) {
     return (
         <ShadcnBadge
             variant="outline"
@@ -431,36 +397,11 @@ export function Tag({
         </ShadcnBadge>
     );
 }
-function resolveBadgeTheme(theme?: Theme, color?: string): Theme | undefined {
-    if (theme) return theme;
-    if (!color) return undefined;
-    const normalized = color.trim().toLowerCase();
-    if (normalized === "green" || normalized === "success") return "success";
-    if (normalized === "yellow" || normalized === "amber" || normalized === "warning") return "warning";
-    if (normalized === "red" || normalized === "danger" || normalized === "error") return "danger";
-    if (normalized === "blue" || normalized === "info") return "info";
-    if (normalized === "primary" || normalized === "orange" || normalized === "#ff5721") return "primary";
-    return undefined;
-}
-export function Badge({
-    children,
-    count,
-    theme,
-    color
-}: {
-    children?: ReactNode;
-    count?: ReactNode;
-    theme?: Theme;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    color?: string;
-    size?: string;
-    offset?: number[];
-    shape?: string;
-}) {
+export function Badge({ children, count, theme }: { children?: ReactNode; count?: ReactNode; theme?: Theme }) {
     return (
         <span className="inline-flex items-center gap-2">
             {children}
-            {count != null && <Tag theme={resolveBadgeTheme(theme, color)}>{count}</Tag>}
+            {count != null && <Tag theme={theme}>{count}</Tag>}
         </span>
     );
 }
@@ -468,11 +409,6 @@ export interface Notice {
     title?: ReactNode;
     content?: ReactNode;
     duration?: number;
-    // Legacy TDesign compatibility props; slated for Stage 2C removal.
-    placement?: string;
-    offset?: number[];
-    closeBtn?: boolean;
-    attach?: () => Document;
 }
 export const notify = {
     success: async ({ title, content, duration }: Notice) => {

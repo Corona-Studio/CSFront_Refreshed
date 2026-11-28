@@ -70,19 +70,21 @@ describe("Marathon tags, badges, and reactive i18n", () => {
         expect(screen.getByText("Info").className).toContain("text-chart-3");
     });
 
-    it("maps Badge theme and legacy color props to semantic Tag tones", () => {
+    it("passes Badge semantic theme props to Tag tones", () => {
         render(
             <div>
-                <Badge count="Paid" color="green" />
-                <Badge count="Unpaid" color="yellow" />
-                <Badge count="Sponsor" color="#FF5721" />
+                <Badge count="Paid" theme="success" />
+                <Badge count="Unpaid" theme="warning" />
+                <Badge count="Sponsor" theme="primary" />
                 <Badge count="Alert" theme="danger" />
+                <Badge count="Default" />
             </div>
         );
         expect(screen.getByText("Paid").getAttribute("data-theme")).toBe("success");
         expect(screen.getByText("Unpaid").getAttribute("data-theme")).toBe("warning");
         expect(screen.getByText("Sponsor").getAttribute("data-theme")).toBe("primary");
         expect(screen.getByText("Alert").getAttribute("data-theme")).toBe("danger");
+        expect(screen.getByText("Default").getAttribute("data-theme")).toBe("default");
     });
 
     it("updates control and layout labels reactively on language switch", async () => {

@@ -206,6 +206,7 @@ export default function AdminContributions() {
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noPendingContributions")}
+                    paginationMode="client"
                     pagination={{
                         current: pagination.current,
                         pageSize: pagination.pageSize,

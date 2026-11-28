@@ -284,6 +284,7 @@ export default function AdminUsers() {
                     columns={columns}
                     tableLayout="fixed"
                     empty={t("noUsers")}
+                    paginationMode="server"
                     pagination={{
                         current: table.pagination.current,
                         pageSize: table.pagination.pageSize,
