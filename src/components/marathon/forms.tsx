@@ -1,21 +1,20 @@
 "use client";
 import {
-    type ReactElement,
     type ReactNode,
+    type Ref,
     cloneElement,
     createContext,
-    forwardRef,
     isValidElement,
     useContext,
     useEffect,
+    useId,
     useImperativeHandle,
     useRef
 } from "react";
 import { Controller, FormProvider, useFormContext, useForm as useReactHookForm } from "react-hook-form";
 
+import { Checkbox } from "@/components/marathon/controls";
 import { toPlainText } from "@/lib/utils";
-
-import { Checkbox } from "./controls";
 
 export type FieldValidator = (value: unknown) => boolean | Promise<boolean>;
 export interface FieldRule {
@@ -38,9 +37,21 @@ export interface FormProps {
     children?: ReactNode;
     className?: string;
     onSubmit?: (event: { validateResult: true | Record<string, unknown>; fields: Record<string, unknown> }) => void;
+    ref?: Ref<FormController>;
+}
+interface FormControlElementProps {
+    id?: string;
+    placeholder?: string;
+    value?: unknown;
+    checked?: unknown;
+    onBlur?: () => void;
+    ref?: Ref<unknown>;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
+    onChange?: (value: unknown) => void;
 }
 const FormMode = createContext(false);
-const FormRoot = forwardRef<FormController, FormProps>(function FormRoot({ children, className, onSubmit }, ref) {
+export function Form({ children, className, onSubmit, ref }: FormProps) {
     const methods = useReactHookForm<Record<string, unknown>>({ mode: "onBlur" });
     useImperativeHandle(
         ref,
@@ -71,8 +82,7 @@ const FormRoot = forwardRef<FormController, FormProps>(function FormRoot({ child
             </FormMode>
         </FormProvider>
     );
-});
-export const Form = FormRoot;
+}
 export interface FormItemProps {
     name?: string;
     label?: ReactNode;
@@ -86,25 +96,17 @@ export function FormItem({ name, label, children, rules = [], initialData, class
     const inside = useContext(FormMode);
     const setValue = context?.setValue;
     const initialized = useRef(false);
+    const fieldId = useId();
     useEffect(() => {
         if (name && initialData != null && !initialized.current) {
             setValue?.(name, initialData);
             initialized.current = true;
         }
     }, [name, initialData, setValue]);
-    if (!inside || !name || !isValidElement(children)) return <div className={className}>{children}</div>;
-    const element = children as ReactElement<{
-        id?: string;
-        placeholder?: string;
-        value?: unknown;
-        checked?: unknown;
-        onBlur?: () => void;
-        ref?: React.Ref<unknown>;
-        "aria-invalid"?: boolean;
-        "aria-describedby"?: string;
-        onChange?: (value: unknown) => void;
-    }>;
-    const id = `field-${name}`;
+    if (!inside || !name || !isValidElement<FormControlElementProps>(children))
+        return <div className={className}>{children}</div>;
+    const element = children;
+    const id = `${fieldId}-${name}`;
     return (
         <Controller
             name={name}
@@ -141,7 +143,7 @@ export function FormItem({ name, label, children, rules = [], initialData, class
                         ref: field.ref,
                         "aria-invalid": fieldState.invalid,
                         "aria-describedby": fieldState.error ? `${id}-error` : undefined
-                    } as Partial<typeof element.props>)}
+                    })}
                     {fieldState.error && (
                         <p id={`${id}-error`} role="alert" className="mt-2 text-xs text-destructive">
                             {fieldState.error.message}

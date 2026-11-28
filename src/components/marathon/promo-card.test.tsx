@@ -1,8 +1,8 @@
-// @vitest-environment jsdom
+/** @vitest-environment jsdom */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import PromoCard from "./promo-card";
+import PromoCard from "@/components/marathon/promo-card";
 
 const props = { title: "Promotion", description: "Details", href: "https://example.com", actionLabel: "Visit" };
 

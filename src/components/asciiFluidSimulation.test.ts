@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AsciiFluidSimulation } from "./asciiFluidSimulation";
+import { AsciiFluidSimulation } from "@/components/asciiFluidSimulation";
 
 const advance = (simulation: AsciiFluidSimulation, seconds: number) => {
     for (let i = 0; i < seconds * 60; i++) simulation.step(1 / 60);

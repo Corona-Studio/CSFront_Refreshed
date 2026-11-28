@@ -95,7 +95,7 @@ export default function HomeSections({ placement }: { placement: "featured" | "c
                     <div className="grid border border-border sm:grid-cols-2 lg:grid-cols-4">
                         {ecosystem.map((item, index) => (
                             <ScrollReveal asChild key={item.key} index={index % 4}>
-                                <article className="border-b border-border p-6 sm:border-r" key={item.key}>
+                                <article className="border-b border-border p-6 sm:border-r">
                                     <p className="m-kicker mb-8">
                                         0{index + 1} / {item.key.toUpperCase()}
                                     </p>
@@ -123,7 +123,7 @@ export default function HomeSections({ placement }: { placement: "featured" | "c
                     <div className="m-grid">
                         {(["experience", "open", "curiosity"] as const).map((key, index) => (
                             <ScrollReveal asChild key={key} index={index}>
-                                <article key={key}>
+                                <article>
                                     <p className="m-kicker">0{index + 1} /</p>
                                     <h3 className="mt-10">{t(`home.${key}Title`)}</h3>
                                     <p>{t(`home.${key}Description`)}</p>

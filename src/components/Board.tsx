@@ -2,7 +2,7 @@
 import type { FC, ReactElement } from "react";
 import { memo } from "react";
 
-import styles from "./Board.module.css";
+import styles from "@/components/Board.module.css";
 
 interface BoardProps {
     title?: string;

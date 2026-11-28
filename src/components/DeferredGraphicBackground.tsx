@@ -3,9 +3,9 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
-import styles from "./GraphicPlaneBackground.module.css";
+import styles from "@/components/GraphicPlaneBackground.module.css";
 
-const GraphicPlaneBackground = dynamic(() => import("./GraphicPlaneBackground"), { ssr: false });
+const GraphicPlaneBackground = dynamic(() => import("@/components/GraphicPlaneBackground"), { ssr: false });
 
 /** Paint the decorative shell with SSR; download WebGL only after critical resources and hydration. */
 export default function DeferredGraphicBackground() {

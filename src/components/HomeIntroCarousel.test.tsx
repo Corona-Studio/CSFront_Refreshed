@@ -1,11 +1,10 @@
+/** @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-// @vitest-environment jsdom
+import HomeIntroCarousel from "@/components/HomeIntroCarousel";
 import i18n from "@/i18n";
-
-import HomeIntroCarousel from "./HomeIntroCarousel";
 
 beforeEach(async () => {
     await i18n.changeLanguage("zhCN");
@@ -62,7 +61,8 @@ it("supports manual selection and translates the currently selected action", asy
 
 it("pauses while hovering, focusing, or explicitly paused", async () => {
     renderCarousel();
-    const viewport = screen.getByRole("region").firstElementChild!;
+    const viewport = screen.getByRole("region").firstElementChild;
+    if (!viewport) throw new Error("Expected carousel viewport element");
     fireEvent.mouseEnter(viewport);
     await act(() => vi.advanceTimersByTime(12000));
     expect(screen.getByRole("link", { name: "下载 LauncherX" })).toBeTruthy();

@@ -3,9 +3,9 @@
 import { scroll } from "motion";
 import { animate } from "motion/mini";
 import { Slot } from "radix-ui";
-import { type ComponentProps, type Ref, useEffect, useRef } from "react";
+import { type ComponentProps, useCallback, useEffect, useRef } from "react";
 
-import { useMotionAllowed } from "./preferences";
+import { useMotionAllowed } from "@/components/motion/preferences";
 
 /** Progressively enhance the existing element without changing grid or semantic markup. */
 export function ScrollReveal({
@@ -15,7 +15,10 @@ export function ScrollReveal({
     children,
     ...props
 }: ComponentProps<"div"> & { asChild?: boolean; index?: number; zoom?: boolean }) {
-    const ref = useRef<HTMLElement>(null);
+    const ref = useRef<HTMLElement | null>(null);
+    const setNode = useCallback((node: HTMLElement | null) => {
+        ref.current = node;
+    }, []);
     const allowed = useMotionAllowed();
     useEffect(() => {
         const element = ref.current;
@@ -50,7 +53,7 @@ export function ScrollReveal({
     }, [allowed, index, zoom]);
     const Comp = asChild ? Slot.Root : "div";
     return (
-        <Comp ref={ref as Ref<HTMLDivElement>} data-scroll-reveal="" {...props}>
+        <Comp ref={setNode} data-scroll-reveal="" {...props}>
             {children}
         </Comp>
     );

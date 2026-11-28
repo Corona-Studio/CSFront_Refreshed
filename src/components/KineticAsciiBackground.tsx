@@ -2,11 +2,11 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
-import { AsciiFlowField } from "./asciiFlowField";
-import { type SeedBody, createSeedBody, detachSeed, flowerSway, stepSeed } from "./asciiSeedPhysics";
-import { observeAuthAsciiTheme, readAuthAsciiPalette } from "./authAsciiPalette";
+import { AsciiFlowField } from "@/components/asciiFlowField";
+import { type SeedBody, createSeedBody, detachSeed, flowerSway, stepSeed } from "@/components/asciiSeedPhysics";
+import { observeAuthAsciiTheme, readAuthAsciiPalette } from "@/components/authAsciiPalette";
 
-import styles from "./KineticAsciiBackground.module.css";
+import styles from "@/components/KineticAsciiBackground.module.css";
 
 const glyphs = " /\\>*.:[]{}<%&01+=#^i";
 const vertexShader = `

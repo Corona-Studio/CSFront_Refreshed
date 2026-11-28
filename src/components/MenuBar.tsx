@@ -16,7 +16,7 @@ import {
 import { I18NLangKey } from "@/helpers/StorageHelper";
 import { setTheme, useThemePreference } from "@/helpers/ThemeDetector";
 
-import styles from "./MenuBar.module.css";
+import styles from "@/components/MenuBar.module.css";
 
 export default function MenuBar() {
     const path = usePathname();
@@ -34,7 +34,7 @@ export default function MenuBar() {
         <header className={styles.header}>
             <ProgressiveBlur className={styles.progressiveBlur} />
             <div className={styles.inner}>
-                <Link href="/" aria-label="Corona Studio 首页" className={`${styles.brand} group`}>
+                <Link href="/" aria-label={t("homeAriaLabel")} className={`${styles.brand} group`}>
                     <Image
                         src="/assets/logo.png"
                         alt="Corona Studio"
@@ -45,7 +45,7 @@ export default function MenuBar() {
                         className="block h-auto w-[136px] object-contain invert transition-opacity group-hover:opacity-80 motion-reduce:transition-none max-[360px]:w-[100px] sm:w-[180px] dark:invert-0"
                     />
                 </Link>
-                <nav aria-label="主导航" className={styles.navigation}>
+                <nav aria-label={t("mainNavigation")} className={styles.navigation}>
                     {links.map((link) => (
                         <Link
                             key={link.href}
@@ -99,7 +99,7 @@ export default function MenuBar() {
                             variant="text"
                             shape="square"
                             className={styles.tool}
-                            aria-label="语言 / Language">
+                            aria-label={t("languageSettings")}>
                             <Globe className="size-4" />
                         </Button>
                     </Dropdown>
@@ -118,7 +118,7 @@ export default function MenuBar() {
                                     variant="text"
                                     shape="square"
                                     className={styles.tool}
-                                    aria-label="导航菜单">
+                                    aria-label={t("navigationMenu")}>
                                     <Menu className="size-4" />
                                 </Button>
                             </DropdownMenuTrigger>

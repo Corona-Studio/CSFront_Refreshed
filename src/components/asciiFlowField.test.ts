@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AsciiFlowField } from "./asciiFlowField";
+import { AsciiFlowField } from "@/components/asciiFlowField";
 
 describe("ASCII hover flow", () => {
     it("deposits the whole mouse sweep immediately, including its leading cell", () => {

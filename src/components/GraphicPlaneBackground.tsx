@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
-import styles from "./GraphicPlaneBackground.module.css";
+import styles from "@/components/GraphicPlaneBackground.module.css";
 
 // The atlas encodes substrate, signal, panel and theme-primary inks independently.
 // These are continuous technical plates, with no card borders or rounded geometry.
@@ -11,7 +11,12 @@ function createAtlas() {
     const canvas = document.createElement("canvas");
     canvas.width = 2048;
     canvas.height = 1024;
-    const ctx = canvas.getContext("2d")!;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        return texture;
+    }
     for (let tile = 0; tile < 8; tile++) {
         ctx.save();
         ctx.translate((tile % 4) * 512, Math.floor(tile / 4) * 512);
@@ -278,31 +283,33 @@ export default function GraphicPlaneBackground() {
         // A separate registration grid remains visible through all eight relief layers.
         const gridCanvas = document.createElement("canvas");
         gridCanvas.width = gridCanvas.height = 256;
-        const gridCtx = gridCanvas.getContext("2d")!;
-        gridCtx.fillStyle = "#e6e6e6";
-        gridCtx.fillRect(0, 0, 256, 256);
-        gridCtx.strokeStyle = "#cecece";
-        gridCtx.lineWidth = 0.6;
-        for (let n = 0; n <= 256; n += 64) {
+        const gridCtx = gridCanvas.getContext("2d");
+        if (gridCtx) {
+            gridCtx.fillStyle = "#e6e6e6";
+            gridCtx.fillRect(0, 0, 256, 256);
+            gridCtx.strokeStyle = "#cecece";
+            gridCtx.lineWidth = 0.6;
+            for (let n = 0; n <= 256; n += 64) {
+                gridCtx.beginPath();
+                gridCtx.moveTo(n, 0);
+                gridCtx.lineTo(n, 256);
+                gridCtx.moveTo(0, n);
+                gridCtx.lineTo(256, n);
+                gridCtx.stroke();
+            }
+            gridCtx.strokeStyle = "#242424";
+            gridCtx.lineWidth = 2.7;
             gridCtx.beginPath();
-            gridCtx.moveTo(n, 0);
-            gridCtx.lineTo(n, 256);
-            gridCtx.moveTo(0, n);
-            gridCtx.lineTo(256, n);
+            gridCtx.moveTo(110, 128);
+            gridCtx.lineTo(146, 128);
+            gridCtx.moveTo(128, 110);
+            gridCtx.lineTo(128, 146);
             gridCtx.stroke();
+            gridCtx.fillStyle = "#383838";
+            gridCtx.fillRect(62, 62, 3, 3);
+            gridCtx.font = "10px monospace";
+            gridCtx.fillText("2  /  5  /  8", 170, 220);
         }
-        gridCtx.strokeStyle = "#242424";
-        gridCtx.lineWidth = 2.7;
-        gridCtx.beginPath();
-        gridCtx.moveTo(110, 128);
-        gridCtx.lineTo(146, 128);
-        gridCtx.moveTo(128, 110);
-        gridCtx.lineTo(128, 146);
-        gridCtx.stroke();
-        gridCtx.fillStyle = "#383838";
-        gridCtx.fillRect(62, 62, 3, 3);
-        gridCtx.font = "10px monospace";
-        gridCtx.fillText("2  /  5  /  8", 170, 220);
         const gridTexture = new THREE.CanvasTexture(gridCanvas);
         gridTexture.wrapS = gridTexture.wrapT = THREE.RepeatWrapping;
         gridTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());

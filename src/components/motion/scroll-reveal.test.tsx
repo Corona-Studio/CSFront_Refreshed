@@ -1,15 +1,32 @@
-// @vitest-environment jsdom
+/** @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ScrollReveal } from "./scroll-reveal";
+import { ScrollReveal } from "@/components/motion/scroll-reveal";
 
 const animation = vi.hoisted(() => ({ cancel: vi.fn(), stopScroll: vi.fn(), start: vi.fn(), link: vi.fn() }));
+const originalAnimateDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+
 vi.mock("motion/mini", () => ({ animate: animation.start }));
 vi.mock("motion", () => ({ scroll: animation.link }));
+
 let reduced = false;
 const listeners = new Set<() => void>();
+
+function makeRect(top: number): DOMRect {
+    return {
+        top,
+        bottom: top,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: top,
+        toJSON: () => ({})
+    };
+}
 
 beforeEach(() => {
     reduced = false;
@@ -20,15 +37,20 @@ beforeEach(() => {
         addEventListener: (_event: string, listener: () => void) => listeners.add(listener),
         removeEventListener: (_event: string, listener: () => void) => listeners.delete(listener)
     }));
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 1200 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(makeRect(1200));
     Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: vi.fn() });
 });
+
 afterEach(() => {
     cleanup();
     listeners.clear();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
-    delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
+    if (originalAnimateDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, "animate", originalAnimateDescriptor);
+    } else {
+        Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    }
 });
 
 it("serves readable content without hydration and preserves semantic markup", () => {
@@ -46,7 +68,7 @@ it("serves readable content without hydration and preserves semantic markup", ()
 });
 
 it("leaves the first viewport and restored destinations visible", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 100 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(makeRect(100));
     render(<ScrollReveal>Visible on arrival</ScrollReveal>);
     expect(animation.start).not.toHaveBeenCalled();
 });

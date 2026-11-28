@@ -1,6 +1,7 @@
 "use client";
 import { Loader2, X } from "lucide-react";
-import type { CSSProperties, ComponentProps, ReactNode } from "react";
+import type { CSSProperties, ComponentProps, ReactNode, Ref } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Badge as ShadcnBadge } from "@/components/ui/badge";
@@ -24,7 +25,7 @@ import { Input as ShadcnInput } from "@/components/ui/input";
 import { SelectContent, SelectItem, Select as SelectRoot, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea as ShadcnTextarea } from "@/components/ui/textarea";
 import { TooltipContent, Tooltip as TooltipRoot, TooltipTrigger } from "@/components/ui/tooltip";
-import i18n from "@/i18n";
+import "@/i18n";
 import { cn } from "@/lib/utils";
 
 type Theme = "default" | "primary" | "danger" | "success" | "warning" | "error" | "info";
@@ -108,6 +109,7 @@ export interface InputProps extends Omit<ComponentProps<"input">, "onChange" | "
     suffix?: ReactNode;
     clearable?: boolean;
     maxlength?: number;
+    // Legacy TDesign compatibility prop; slated for Stage 2C removal.
     size?: "small" | "medium" | "large";
     status?: string;
     tips?: ReactNode;
@@ -125,6 +127,7 @@ export function Input({
     className,
     ...props
 }: InputProps) {
+    const { t } = useTranslation();
     return (
         <div className={cn("relative min-w-0", className)}>
             {prefixIcon && (
@@ -147,7 +150,7 @@ export function Input({
             {clearable && value && !props.disabled && (
                 <button
                     type="button"
-                    aria-label={i18n.t("clear")}
+                    aria-label={t("clear")}
                     className="absolute top-3 right-3"
                     onClick={() => onChange?.("")}>
                     <X className="size-4" />
@@ -195,7 +198,7 @@ export function Checkbox({
     disabled?: boolean;
     id?: string;
     onBlur?: () => void;
-    ref?: React.Ref<HTMLButtonElement>;
+    ref?: Ref<HTMLButtonElement>;
 }) {
     return (
         <label className="flex items-center gap-3 text-sm">
@@ -243,6 +246,7 @@ export function Dialog({
     width,
     footer
 }: DialogProps) {
+    const { t } = useTranslation();
     const confirm = typeof confirmBtn === "object" ? confirmBtn?.content : confirmBtn;
     return (
         <DialogRoot
@@ -262,7 +266,7 @@ export function Dialog({
                 <DialogHeader>
                     <p className="m-kicker">CS / CONFIRM ACTION</p>
                     <DialogTitle>{header}</DialogTitle>
-                    <DialogDescription className="sr-only">{i18n.t("confirm")}</DialogDescription>
+                    <DialogDescription className="sr-only">{t("confirm")}</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4">{children}</div>
                 {footer ?? (
@@ -273,7 +277,7 @@ export function Dialog({
                                 variant="outline"
                                 disabled={confirmLoading}
                                 onClick={onCancel ?? onClose}>
-                                {cancelBtn ?? i18n.t("cancel")}
+                                {cancelBtn ?? t("cancel")}
                             </Button>
                         )}
                         <Button
@@ -281,7 +285,7 @@ export function Dialog({
                             loading={confirmLoading || (typeof confirmBtn === "object" && confirmBtn?.loading) || false}
                             disabled={typeof confirmBtn === "object" ? confirmBtn?.disabled : undefined}
                             onClick={() => void onConfirm?.()}>
-                            {confirm ?? i18n.t("confirm")}
+                            {confirm ?? t("confirm")}
                         </Button>
                     </DialogFooter>
                 )}
@@ -304,6 +308,7 @@ export function Dropdown({
     children: ReactNode;
     options?: DropdownOption[];
     onClick?: (option: DropdownOption) => void;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     minColumnWidth?: number;
     maxColumnWidth?: number;
     trigger?: string;
@@ -348,6 +353,7 @@ export function Select({
     ariaLabel?: string;
     placeholder?: string;
 }) {
+    const { t } = useTranslation();
     return (
         <SelectRoot
             value={value == null ? "" : String(value)}
@@ -357,10 +363,10 @@ export function Select({
                 if (option) onChange?.(option.value);
             }}>
             <SelectTrigger
-                aria-label={ariaLabel ?? i18n.t("select")}
+                aria-label={ariaLabel ?? t("select")}
                 size={size === "small" ? "sm" : "default"}
                 className={cn(size === "large" && "h-11", className)}>
-                <SelectValue placeholder={placeholder ?? i18n.t("select")} />
+                <SelectValue placeholder={placeholder ?? t("select")} />
             </SelectTrigger>
             <SelectContent>
                 {options.map((o) => (
@@ -378,6 +384,7 @@ export function Tooltip({
 }: {
     children: ReactNode;
     content?: ReactNode;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     zIndex?: number;
     attach?: string;
     trigger?: string;
@@ -394,6 +401,15 @@ export function Tooltip({
         </TooltipRoot>
     );
 }
+const tagThemeClasses: Record<Theme, string> = {
+    default: "",
+    primary: "border-primary/60 bg-accent text-primary-ink",
+    danger: "border-destructive/50 text-destructive",
+    error: "border-destructive/50 text-destructive",
+    success: "border-success/50 text-success",
+    warning: "border-warning/50 text-warning",
+    info: "border-chart-3/50 text-chart-3"
+};
 export function Tag({
     children,
     theme,
@@ -401,32 +417,41 @@ export function Tag({
 }: {
     children?: ReactNode;
     theme?: Theme;
-    variant?: string;
     className?: string;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
+    variant?: string;
     size?: string;
 }) {
     return (
         <ShadcnBadge
             variant="outline"
-            className={cn(
-                "rounded-none font-mono",
-                theme === "danger" || theme === "error"
-                    ? "text-destructive"
-                    : theme === "success"
-                      ? "text-success"
-                      : "",
-                className
-            )}>
+            data-theme={theme ?? "default"}
+            className={cn("rounded-none font-mono", theme ? tagThemeClasses[theme] : "", className)}>
             {children}
         </ShadcnBadge>
     );
 }
+function resolveBadgeTheme(theme?: Theme, color?: string): Theme | undefined {
+    if (theme) return theme;
+    if (!color) return undefined;
+    const normalized = color.trim().toLowerCase();
+    if (normalized === "green" || normalized === "success") return "success";
+    if (normalized === "yellow" || normalized === "amber" || normalized === "warning") return "warning";
+    if (normalized === "red" || normalized === "danger" || normalized === "error") return "danger";
+    if (normalized === "blue" || normalized === "info") return "info";
+    if (normalized === "primary" || normalized === "orange" || normalized === "#ff5721") return "primary";
+    return undefined;
+}
 export function Badge({
     children,
-    count
+    count,
+    theme,
+    color
 }: {
     children?: ReactNode;
     count?: ReactNode;
+    theme?: Theme;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     color?: string;
     size?: string;
     offset?: number[];
@@ -435,7 +460,7 @@ export function Badge({
     return (
         <span className="inline-flex items-center gap-2">
             {children}
-            {count != null && <Tag>{count}</Tag>}
+            {count != null && <Tag theme={resolveBadgeTheme(theme, color)}>{count}</Tag>}
         </span>
     );
 }
@@ -443,6 +468,7 @@ export interface Notice {
     title?: ReactNode;
     content?: ReactNode;
     duration?: number;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     placement?: string;
     offset?: number[];
     closeBtn?: boolean;

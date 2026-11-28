@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import AuthAsciiScene from "@/components/AuthAsciiScene";
 import { noIndex } from "@/lib/seo";
 
-import layout from "./layout.module.css";
+import layout from "@/app/auth/layout.module.css";
 import styles from "@/components/AuthAsciiScene.module.css";
 export const metadata = noIndex;
 

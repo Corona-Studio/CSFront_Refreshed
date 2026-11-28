@@ -3,6 +3,7 @@ import { ArrowUpRight, Rocket } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import ChartPreview from "@/app/design-system/charts";
 import {
     Alert,
     Button,
@@ -20,8 +21,6 @@ import {
     notify
 } from "@/components/marathon";
 import PromoCard from "@/components/marathon/promo-card";
-
-import ChartPreview from "./charts";
 
 const rows = [
     { id: "LX—001", name: "LauncherX", state: "Stable" },

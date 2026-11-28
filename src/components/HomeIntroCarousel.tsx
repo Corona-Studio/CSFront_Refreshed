@@ -4,10 +4,10 @@ import { ArrowRight, ArrowUpRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "./ui/button";
-import { useCarousel } from "./use-carousel";
+import { Button } from "@/components/ui/button";
+import { useCarousel } from "@/components/use-carousel";
 
-import styles from "./HomeIntroCarousel.module.css";
+import styles from "@/components/HomeIntroCarousel.module.css";
 
 const slides = [
     { name: "LauncherX", description: "featureDescription", action: "download", href: "/lx/download" },

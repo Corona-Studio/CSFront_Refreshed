@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from "react";
 
-import { AsciiFluidSimulation } from "./asciiFluidSimulation";
-import { observeAuthAsciiTheme, readAuthAsciiPalette } from "./authAsciiPalette";
+import { AsciiFluidSimulation } from "@/components/asciiFluidSimulation";
+import { observeAuthAsciiTheme, readAuthAsciiPalette } from "@/components/authAsciiPalette";
 
-import styles from "./AuthAsciiScene.module.css";
+import styles from "@/components/AuthAsciiScene.module.css";
 
 export default function AuthAsciiFluid() {
     const canvasRef = useRef<HTMLCanvasElement>(null);

@@ -1,7 +1,8 @@
 import { SITE_URL, publicPages } from "@/lib/seo";
 
 export default function StructuredData({ path }: { path: (typeof publicPages)[number]["path"] }) {
-    const page = publicPages.find((page) => page.path === path)!;
+    const page = publicPages.find((entry) => entry.path === path);
+    if (!page) throw new Error(`Unknown public page: ${path}`);
     const organization = { "@id": `${SITE_URL}/#organization` };
     const graph: Record<string, unknown>[] = [
         {

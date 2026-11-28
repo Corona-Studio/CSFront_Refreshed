@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
+/** @vitest-environment jsdom */
 import { act, cleanup, render } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 
-import DeferredGraphicBackground from "./DeferredGraphicBackground";
+import DeferredGraphicBackground from "@/components/DeferredGraphicBackground";
 
 vi.mock("next/dynamic", () => ({ default: () => () => <canvas data-testid="webgl" /> }));
 afterEach(() => {

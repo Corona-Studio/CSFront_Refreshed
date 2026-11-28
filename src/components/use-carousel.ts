@@ -5,13 +5,14 @@ import type { FocusEvent } from "react";
 
 export function useCarousel(count: number) {
     const [active, setActive] = useState(0);
+    const [resetToken, setResetToken] = useState(0);
     const [paused, setPaused] = useState(false);
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
     const pointerFocus = useRef(false);
 
     useEffect(() => {
-        if (paused || hovered || focused) return;
+        if (count <= 1 || paused || hovered || focused) return;
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         const timer = window.setInterval(() => {
             if (!document.hidden && !reducedMotion.matches) {
@@ -19,11 +20,14 @@ export function useCarousel(count: number) {
             }
         }, 6000);
         return () => window.clearInterval(timer);
-    }, [active, count, paused, hovered, focused]);
+    }, [count, paused, hovered, focused, resetToken]);
 
     return {
         active,
-        select: setActive,
+        select: (index: number) => {
+            setActive(index);
+            setResetToken((token) => token + 1);
+        },
         paused,
         live: paused || hovered || focused ? ("polite" as const) : ("off" as const),
         togglePlayback: () => {

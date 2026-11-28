@@ -1,4 +1,4 @@
-import { AsciiFlowField } from "./asciiFlowField";
+import { AsciiFlowField } from "@/components/asciiFlowField";
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 

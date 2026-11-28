@@ -1,18 +1,26 @@
-// @vitest-environment jsdom
+/** @vitest-environment jsdom */
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import PageEntrance from "./page-entrance";
+import PageEntrance from "@/components/motion/page-entrance";
 
 const state = vi.hoisted(() => ({ path: "/", allowed: true, animate: vi.fn(), cancel: vi.fn() }));
+const originalAnimateDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+
 vi.mock("next/navigation", () => ({ usePathname: () => state.path }));
-vi.mock("./preferences", () => ({ useMotionAllowed: () => state.allowed }));
+vi.mock("@/components/motion/preferences", () => ({ useMotionAllowed: () => state.allowed }));
 vi.mock("motion/mini", () => ({ animate: state.animate }));
+
 afterEach(() => {
     cleanup();
     state.path = "/";
     state.allowed = true;
     vi.clearAllMocks();
+    if (originalAnimateDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, "animate", originalAnimateDescriptor);
+    } else {
+        Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    }
 });
 
 it("keeps the first paint visible and animates subsequent navigation", () => {
@@ -25,7 +33,6 @@ it("keeps the first paint visible and animates subsequent navigation", () => {
     expect(state.animate).toHaveBeenCalledOnce();
     unmount();
     expect(state.cancel).toHaveBeenCalledOnce();
-    delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
 });
 
 it("leaves reduced-motion navigation static", () => {

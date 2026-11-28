@@ -1,13 +1,19 @@
 "use client";
-import { Button } from "@/components/ui/button";
 
-export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import "@/i18n";
+
+export default function ErrorPage({ reset, retry }: { error: unknown; reset: () => void; retry?: () => void }) {
+    const { t } = useTranslation();
+    const recover = retry ?? reset;
     return (
-        <div className="m-container py-24">
+        <div className="m-container py-24" role="alert">
             <p className="m-kicker">SYSTEM / ERROR</p>
-            <h1 className="mt-6">页面暂时不可用</h1>
-            <p className="my-8 text-muted-foreground">请重试，或稍后返回。</p>
-            <Button onClick={reset}>重新加载</Button>
+            <h1 className="mt-6">{t("errorPageTitle")}</h1>
+            <p className="my-8 text-muted-foreground">{t("errorPageDescription")}</p>
+            <Button onClick={recover}>{t("reloadPage")}</Button>
         </div>
     );
 }

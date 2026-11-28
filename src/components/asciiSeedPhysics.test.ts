@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createSeedBody, detachSeed, stepSeed } from "./asciiSeedPhysics";
+import { createSeedBody, detachSeed, stepSeed } from "@/components/asciiSeedPhysics";
 
 describe("ASCII seed dynamics", () => {
     it("returns a disturbed attached seed to rest without detaching", () => {

@@ -2,6 +2,7 @@
 import { AlertCircle, Loader2, X } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Children, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { ScrollReveal } from "@/components/motion/scroll-reveal";
 import { AvatarFallback, AvatarImage, Avatar as AvatarRoot } from "@/components/ui/avatar";
@@ -15,7 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton as SkeletonRoot } from "@/components/ui/skeleton";
-import i18n from "@/i18n";
+import "@/i18n";
 import { cn } from "@/lib/utils";
 
 import motionStyles from "@/components/motion/interactions.module.css";
@@ -30,9 +31,10 @@ export interface PanelProps {
     cover?: ReactNode;
     className?: string;
     style?: CSSProperties;
+    hoverShadow?: boolean;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     bordered?: boolean;
     headerBordered?: boolean;
-    hoverShadow?: boolean;
     theme?: string;
 }
 export function Card({ children, title, subtitle, actions, footer, cover, className, style, hoverShadow }: PanelProps) {
@@ -72,6 +74,7 @@ export function Space({
     size?: string | number;
     className?: string;
     style?: CSSProperties;
+    // Legacy TDesign compatibility prop; slated for Stage 2C removal.
     breakLine?: boolean;
 }) {
     return (
@@ -94,6 +97,7 @@ export function Row({
 }: {
     children?: ReactNode;
     className?: string;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     gutter?: number | number[];
     justify?: string;
     align?: string;
@@ -116,11 +120,12 @@ export function Col({
 }: {
     children?: ReactNode;
     span?: number;
-    sm?: number;
     md?: number;
     lg?: number;
-    xl?: number;
     className?: string;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
+    sm?: number;
+    xl?: number;
 }) {
     return <div className={cn("col-span-12 min-w-0", spans[lg ?? md ?? span], className)}>{children}</div>;
 }
@@ -141,6 +146,7 @@ export function Alert({
     className?: string;
     icon?: ReactNode;
 }) {
+    const { t } = useTranslation();
     const [dismissed, setDismissed] = useState(false);
     if (dismissed) return null;
     return (
@@ -158,7 +164,7 @@ export function Alert({
                 {operation}
             </div>
             {close && (
-                <button onClick={() => setDismissed(true)} aria-label={i18n.t("close")}>
+                <button type="button" onClick={() => setDismissed(true)} aria-label={t("close")}>
                     <X className="size-4" />
                 </button>
             )}
@@ -175,6 +181,7 @@ export function Loading({
     loading?: boolean;
     className?: string;
     text?: ReactNode;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     indicator?: boolean;
     preventScrollThrough?: boolean;
     showOverlay?: boolean;
@@ -182,12 +189,13 @@ export function Loading({
     fullscreen?: boolean;
     delay?: number;
 }) {
+    const { t } = useTranslation();
     return (
         <div aria-busy={loading} className={cn("relative", className)}>
             {loading && (
                 <div role="status" className="flex items-center justify-center gap-3 p-6">
                     <Loader2 className="size-5 animate-spin" />
-                    <span className="text-sm">{text ?? i18n.t("loading")}</span>
+                    <span className="text-sm">{text ?? t("loading")}</span>
                 </div>
             )}
             {children}
@@ -195,9 +203,10 @@ export function Loading({
     );
 }
 export function Empty({ description }: { description?: ReactNode }) {
+    const { t } = useTranslation();
     return (
         <div className="border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
-            {description ?? i18n.t("noData")}
+            {description ?? t("noData")}
         </div>
     );
 }
@@ -209,6 +218,7 @@ export function Skeleton({
     loading?: boolean;
     children?: ReactNode;
     className?: string;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
     animation?: string;
     theme?: string;
 }) {
@@ -222,6 +232,7 @@ export function Avatar({
     image?: string;
     children?: ReactNode;
     size?: string;
+    // Legacy TDesign compatibility prop; slated for Stage 2C removal.
     shape?: string;
 }) {
     return (
@@ -231,16 +242,15 @@ export function Avatar({
         </AvatarRoot>
     );
 }
-export function Divider({ className }: { className?: string; align?: string; layout?: string }) {
+export function Divider({
+    className
+}: {
+    className?: string;
+    // Legacy TDesign compatibility props; slated for Stage 2C removal.
+    align?: string;
+    layout?: string;
+}) {
     return <Separator className={cn("my-6", className)} />;
-}
-export function Comment({ author, content }: { author?: ReactNode; content?: ReactNode }) {
-    return (
-        <div>
-            <strong>{author}</strong>
-            <p className="mt-2 text-sm text-muted-foreground">{content}</p>
-        </div>
-    );
 }
 export function SectionHeading({
     code,

@@ -2,13 +2,12 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 
+import "@/app/globals.css";
+import Providers from "@/app/providers";
 import Footer from "@/components/Footer";
 import MenuBar from "@/components/MenuBar";
 import PageEntrance from "@/components/motion/page-entrance";
 import { SITE_URL, publicPages } from "@/lib/seo";
-
-import "./globals.css";
-import Providers from "./providers";
 
 export const metadata: Metadata = {
     metadataBase: new URL(SITE_URL),
@@ -37,11 +36,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     return (
         <html lang="zh-CN" data-scroll-behavior="smooth" suppressHydrationWarning>
             <body>
-                <a
-                    href="#main-content"
-                    className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-primary focus:p-3 focus:text-primary-foreground">
-                    跳转到正文
-                </a>
                 <Providers>
                     <MenuBar />
                     <main id="main-content" className="min-h-[70vh]">

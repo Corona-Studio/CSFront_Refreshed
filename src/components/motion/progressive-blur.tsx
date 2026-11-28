@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-import styles from "./progressive-blur.module.css";
+import styles from "@/components/motion/progressive-blur.module.css";
 
 /** Static, masked backdrop layers. No scroll handlers or per-frame filter animation. */
 export default function ProgressiveBlur({

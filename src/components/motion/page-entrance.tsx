@@ -4,7 +4,7 @@ import { animate } from "motion/mini";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
 
-import { useMotionAllowed } from "./preferences";
+import { useMotionAllowed } from "@/components/motion/preferences";
 
 export default function PageEntrance({ children }: { children: ReactNode }) {
     const path = usePathname();

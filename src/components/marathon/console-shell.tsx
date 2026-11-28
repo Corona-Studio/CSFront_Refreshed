@@ -5,37 +5,34 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAdminSessionValidAsync, isUserSessionValidAsync } from "@/helpers/SessionHelper";
+import { Loading } from "@/components/marathon/layout";
+import { hasAdminRole, validateSessionAsync } from "@/helpers/SessionHelper";
 
-import { Loading } from "./layout";
-
-import styles from "./console-shell.module.css";
+import styles from "@/components/marathon/console-shell.module.css";
 
 export default function ConsoleShell({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
     const path = usePathname();
-    const search = useSearchParams();
+    const searchQuery = useSearchParams().toString();
     const router = useRouter();
     const { t } = useTranslation();
     const [canManage, setCanManage] = useState(false);
     const [verifiedPath, setVerifiedPath] = useState<string | null>(null);
     useEffect(() => {
         let cancelled = false;
-        const validate = admin ? isAdminSessionValidAsync(false) : isUserSessionValidAsync();
-        void validate
-            .then(async (valid) => {
+        void validateSessionAsync({ resetOnInvalid: true })
+            .then((session) => {
                 if (cancelled) return;
-                if (valid) {
+                const isAdmin = session.isAuthenticated && (session.isAdmin || hasAdminRole(session.token));
+                if (session.isAuthenticated && (!admin || isAdmin)) {
+                    setCanManage(!admin && isAdmin);
                     setVerifiedPath(path);
-                    if (!admin) {
-                        const canAccess = await isAdminSessionValidAsync(false);
-                        if (!cancelled) setCanManage(canAccess);
-                    }
-                } else if (admin && (await isUserSessionValidAsync())) {
-                    if (!cancelled) router.replace("/user");
-                } else
+                } else if (admin && session.isAuthenticated) {
+                    router.replace("/user");
+                } else {
                     router.replace(
-                        `/auth/login?redirect=${encodeURIComponent(path + (search.size ? `?${search.toString()}` : ""))}`
+                        `/auth/login?redirect=${encodeURIComponent(path + (searchQuery ? `?${searchQuery}` : ""))}`
                     );
+                }
             })
             .catch(() => {
                 if (!cancelled) router.replace("/auth/login");
@@ -43,7 +40,7 @@ export default function ConsoleShell({ children, admin = false }: { children: Re
         return () => {
             cancelled = true;
         };
-    }, [admin, path, router, search]);
+    }, [admin, path, router, searchQuery]);
     const root = admin ? "/admin" : "/user";
     const links = admin
         ? ([
@@ -65,13 +62,13 @@ export default function ConsoleShell({ children, admin = false }: { children: Re
     if (verifiedPath !== path)
         return (
             <div className="m-container py-20">
-                <Loading text="验证会话 / VERIFYING SESSION" />
+                <Loading text={t("verifyingSession")} />
             </div>
         );
     return (
         <div className={styles.console}>
             <aside className={styles.sidebar}>
-                <nav aria-label={admin ? "管理导航" : "用户导航"}>
+                <nav aria-label={t(admin ? "adminNavigation" : "userNavigation")}>
                     <p className="m-kicker mb-6 px-3">{admin ? "CS / ADMIN CONTROL" : "CS / PERSONAL SPACE"}</p>
                     {links.map(([suffix, title, Icon]) => (
                         <Link

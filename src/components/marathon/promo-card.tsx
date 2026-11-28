@@ -3,8 +3,8 @@
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 
-import { Button } from "./controls";
-import { Card } from "./layout";
+import { Button } from "@/components/marathon/controls";
+import { Card } from "@/components/marathon/layout";
 
 export default function PromoCard({
     image,
