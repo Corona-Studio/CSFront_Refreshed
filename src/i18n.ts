@@ -14,6 +14,8 @@ const initialLanguage = "zhCN";
 void i18n.use(initReactI18next).init({
     lng: initialLanguage,
     fallbackLng: "zhCN",
+    // Preserve intentional empty-string overrides (e.g. enUS.corona_studio) after i18next v27 changed the default to false.
+    returnEmptyString: true,
     resources,
     interpolation: {
         escapeValue: false // react already safes from xss

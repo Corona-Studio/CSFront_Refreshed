@@ -1,7 +1,1 @@
-minimumReleaseAgeExclude:
-  - "@types/three@0.187.0"
-  - framer-motion@14.9.0
-  - i18next@26.5.12
-  - lucide-react@1.66.0
-  - motion-dom@14.9.0
-  - motion@14.9.0
+minimumReleaseAgeExclude: [i18next@27.2.10, lucide-react@1.83.0, postcss@8.5.34]
