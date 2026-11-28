@@ -40,6 +40,14 @@ function renderResetPassword() {
 }
 
 beforeEach(() => {
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        }
+    );
     vi.mocked(useNavigate).mockReturnValue(mockNavigate);
     vi.mocked(useUrlQuery).mockReturnValue(new ReadonlyURLSearchParams(new URLSearchParams()));
     storageMock.getItem.mockResolvedValue("steve@example.com");
@@ -50,6 +58,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
 });
 

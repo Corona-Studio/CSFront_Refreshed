@@ -39,6 +39,14 @@ function renderRegister() {
 }
 
 beforeEach(() => {
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        }
+    );
     vi.mocked(useNavigate).mockReturnValue(mockNavigate);
     vi.mocked(useUrlQuery).mockReturnValue(new ReadonlyURLSearchParams(new URLSearchParams()));
     storageMock.setItem.mockResolvedValue(null);
@@ -50,6 +58,7 @@ afterEach(() => {
     cleanup();
     delete window.turnstile;
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
 });
 

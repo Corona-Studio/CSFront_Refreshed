@@ -72,6 +72,14 @@ function renderDownload() {
 }
 
 beforeEach(() => {
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        }
+    );
     vi.mocked(useNavigate).mockReturnValue(mockNavigate);
     vi.mocked(detectPlatform).mockReturnValue({ os: "macOS", arch: "Apple" });
     vi.mocked(detectPlatformAsync).mockResolvedValue({ os: "macOS", arch: "Apple" });
@@ -81,6 +89,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
 });
 
