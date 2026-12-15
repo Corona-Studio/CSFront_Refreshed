@@ -56,4 +56,4 @@ pnpm dev
 
 注册使用 Cloudflare Turnstile：配置 `NEXT_PUBLIC_TURNSTILE_SITE_KEY` 公钥，后端配置 `Turnstile__SecretKey` 私钥。API 默认地址为 `https://api.corona.studio`，可用 `NEXT_PUBLIC_LX_BACKEND` 修改。
 
-旧 `VITE_*` 部署变量需要改名；Vercel 使用 Next.js preset，并清除旧 `dist` 输出目录和 SPA rewrite 设置。
+旧 `VITE_*` 部署变量需要改名为 `NEXT_PUBLIC_*`（如 `NEXT_PUBLIC_LX_BACKEND`、`NEXT_PUBLIC_TURNSTILE_SITE_KEY`）。

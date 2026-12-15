@@ -1,5 +1,3 @@
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 
 import "@/app/globals.css";
@@ -42,8 +40,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                         <PageEntrance>{children}</PageEntrance>
                     </main>
                     <Footer />
-                    <Analytics />
-                    <SpeedInsights />
                 </Providers>
             </body>
         </html>

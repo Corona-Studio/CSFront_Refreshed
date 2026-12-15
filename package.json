@@ -21,8 +21,6 @@
     },
     "dependencies": {
         "@tanstack/react-query": "^5.108.7",
-        "@vercel/analytics": "^2.0.1",
-        "@vercel/speed-insights": "^2.1.1",
         "@visx/axis": "^4.0.0",
         "@visx/responsive": "^4.0.0",
         "@visx/scale": "^4.0.0",

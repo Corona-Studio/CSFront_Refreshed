@@ -23,7 +23,6 @@ dist-ssr
 *.sw?
 
 .next/
-.vercel/
 out/
 next-env.d.ts
 *.tsbuildinfo

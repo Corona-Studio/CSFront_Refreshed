@@ -31,11 +31,11 @@ Existing API sessions remain in IndexedDB/sessionStorage. The console layout val
 
 ## Deployment migration
 
-Use Node.js 24 and `pnpm dev`, `pnpm build`, `pnpm start`. `vercel.json` selects the Next.js preset, installs with the frozen pnpm lockfile and resets the output directory to automatic detection. Clear old Vite output-directory settings (`dist`) in the Vercel project as well. SPA rewrite rules have been removed because App Router serves actual routes. Set `ENABLE_EXPERIMENTAL_COREPACK=1` in Vercel so the build uses the exact pnpm version specified by `packageManager`.
+Use Node.js 24 and `pnpm dev`, `pnpm build`, `pnpm start`. SPA rewrite rules have been removed because App Router serves actual routes.
 
 Rename `VITE_LX_BACKEND` to `NEXT_PUBLIC_LX_BACKEND` and `VITE_TURNSTILE_SITE_KEY` to `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in deployment settings. Both are build-time public values. Never expose `Turnstile__SecretKey`; it stays on the backend.
 
-Environment files are ignored by Git; use `.env.example` for local setup and configure production values in Vercel before building. `.vercel/` contains local project bindings and credentials and must remain ignored.
+Environment files are ignored by Git; use `.env.example` for local setup and configure production values in the deployment environment before building.
 
 Existing routes including `/auth/forgetPassword`, `/auth/resetPassword`, and dynamic contribution IDs are preserved. `/launcherx/download` redirects to `/lx/download`.
 
