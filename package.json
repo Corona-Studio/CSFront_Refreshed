@@ -51,7 +51,7 @@
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@types/three": "^0.187.0",
-        "jsdom": "^31.2.0",
+        "jsdom": "^31.3.0",
         "oxc-parser": "^0.162.0",
         "oxfmt": "^0.82.0",
         "oxlint": "^1.97.0",
